@@ -12,7 +12,12 @@ fn sel(s: &str) -> Selector {
 }
 
 fn text(e: ElementRef) -> String {
-    e.text().collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
+    e.text()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -47,30 +52,48 @@ pub fn parse_my_lots(html: &str) -> Vec<MyLot> {
     let doc = Html::parse_document(html);
     let mut out = Vec::new();
     for block in doc.select(&S_OFFER) {
-        let Some(cat) = block.select(&S_OFFER_TITLE).next() else { continue };
+        let Some(cat) = block.select(&S_OFFER_TITLE).next() else {
+            continue;
+        };
         let category = text(cat);
         let href = cat.value().attr("href").unwrap_or("");
-        let Some(node) = RE_NODE.captures(href).map(|c| c[1].to_string()) else { continue };
+        let Some(node) = RE_NODE.captures(href).map(|c| c[1].to_string()) else {
+            continue;
+        };
         for row in block.select(&S_ROW) {
             let href = row.value().attr("href").unwrap_or("");
-            let Some(id) = RE_ID.captures(href).map(|c| c[1].to_string()) else { continue };
+            let Some(id) = RE_ID.captures(href).map(|c| c[1].to_string()) else {
+                continue;
+            };
             let price_el = row.select(&S_PRICE).next();
             let price = price_el
                 .map(|p| {
                     let unit = p.select(&S_UNIT).next().map(text).unwrap_or_default();
-                    let num = p.value().attr("data-s").map(|s| s.to_string()).unwrap_or_else(|| text(p).replace(&unit, "").trim().to_string());
+                    let num = p
+                        .value()
+                        .attr("data-s")
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| text(p).replace(&unit, "").trim().to_string());
                     format!("{} {}", num, unit).trim().to_string()
                 })
                 .unwrap_or_default();
-            let server = [row.select(&S_SERVER).next().map(text), row.select(&S_SIDE).next().map(text)]
-                .into_iter()
-                .flatten()
-                .filter(|s| !s.is_empty())
-                .collect::<Vec<_>>()
-                .join(", ");
+            let server = [
+                row.select(&S_SERVER).next().map(text),
+                row.select(&S_SIDE).next().map(text),
+            ]
+            .into_iter()
+            .flatten()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ");
             out.push(MyLot {
                 id,
-                title: row.select(&S_DESC).next().map(text).filter(|s| !s.is_empty()).unwrap_or_else(|| "Без названия".into()),
+                title: row
+                    .select(&S_DESC)
+                    .next()
+                    .map(text)
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "Без названия".into()),
                 node: node.clone(),
                 category: category.clone(),
                 price,
@@ -124,7 +147,12 @@ impl Form {
     pub fn set(&mut self, name: &str, v: &str) {
         match self.fields.iter_mut().find(|f| f.name == name) {
             Some(f) => f.value = v.to_string(),
-            None => self.fields.push(Field { name: name.into(), kind: "hidden".into(), value: v.into(), ..Default::default() }),
+            None => self.fields.push(Field {
+                name: name.into(),
+                kind: "hidden".into(),
+                value: v.into(),
+                ..Default::default()
+            }),
         }
     }
 
@@ -152,7 +180,10 @@ impl Form {
                         out.push((f.name.clone(), "on".into()));
                     }
                 }
-                "number" => out.push((f.name.clone(), f.value.replace(',', ".").replace([' ', '\u{a0}'], ""))),
+                "number" => out.push((
+                    f.name.clone(),
+                    f.value.replace(',', ".").replace([' ', '\u{a0}'], ""),
+                )),
                 _ => out.push((f.name.clone(), f.value.clone())),
             }
         }
@@ -189,19 +220,52 @@ pub fn parse_form(html: &str) -> Result<Form, String> {
                 return Err(t);
             }
         }
-        return Err(if html.contains("account/login") { "FunPay не пустил: войдите в аккаунт заново".into() } else { "Форма лота не найдена".into() });
+        return Err(if html.contains("account/login") {
+            "FunPay не пустил: войдите в аккаунт заново".into()
+        } else {
+            "Форма лота не найдена".into()
+        });
     };
     let mut csrf = String::new();
     // условия показа полей
-    let mut conds_by_id: std::collections::HashMap<String, Vec<(String, Vec<String>)>> = Default::default();
+    let mut conds_by_id: std::collections::HashMap<String, Vec<(String, Vec<String>)>> =
+        Default::default();
     for b in form.select(&S_FIELDS_BOX) {
-        let Ok(v) = serde_json::from_str::<serde_json::Value>(b.value().attr("data-fields").unwrap_or("[]")) else { continue };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(
+            b.value().attr("data-fields").unwrap_or("[]"),
+        ) else {
+            continue;
+        };
         for obj in v.as_array().cloned().unwrap_or_default() {
-            let id = obj.get("id").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            let id = obj
+                .get("id")
+                .and_then(|x| x.as_str())
+                .unwrap_or("")
+                .to_string();
             let mut list = Vec::new();
-            for c in obj.get("conditions").and_then(|c| c.as_array()).cloned().unwrap_or_default() {
-                let cid = c.get("id").map(|x| x.to_string().trim_matches('"').to_string()).unwrap_or_default();
-                let vals = c.get("list").and_then(|l| l.as_array()).map(|a| a.iter().map(|x| x.as_str().map(String::from).unwrap_or_else(|| x.to_string())).collect()).unwrap_or_default();
+            for c in obj
+                .get("conditions")
+                .and_then(|c| c.as_array())
+                .cloned()
+                .unwrap_or_default()
+            {
+                let cid = c
+                    .get("id")
+                    .map(|x| x.to_string().trim_matches('"').to_string())
+                    .unwrap_or_default();
+                let vals = c
+                    .get("list")
+                    .and_then(|l| l.as_array())
+                    .map(|a| {
+                        a.iter()
+                            .map(|x| {
+                                x.as_str()
+                                    .map(String::from)
+                                    .unwrap_or_else(|| x.to_string())
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 list.push((format!("fields[{cid}]"), vals));
             }
             if !id.is_empty() && !list.is_empty() {
@@ -211,7 +275,12 @@ pub fn parse_form(html: &str) -> Result<Form, String> {
     }
     let checkbox_names: std::collections::HashSet<String> = form
         .select(&S_INPUTS)
-        .filter(|e| e.value().attr("type").map(|t| t.eq_ignore_ascii_case("checkbox")).unwrap_or(false))
+        .filter(|e| {
+            e.value()
+                .attr("type")
+                .map(|t| t.eq_ignore_ascii_case("checkbox"))
+                .unwrap_or(false)
+        })
         .filter_map(|e| e.value().attr("name").map(String::from))
         .collect();
     let mut fields: Vec<Field> = Vec::new();
@@ -227,29 +296,90 @@ pub fn parse_form(html: &str) -> Result<Form, String> {
             continue;
         }
         let group = ancestors(el).find(|a| has_class(a, "form-group") || has_class(a, "lot-field"));
-        let field_id = ancestors(el).find(|a| has_class(a, "lot-field") && a.value().attr("data-id").is_some()).and_then(|a| a.value().attr("data-id").map(String::from));
-        let conds = field_id.and_then(|id| conds_by_id.get(&id).cloned()).unwrap_or_default();
+        let field_id = ancestors(el)
+            .find(|a| has_class(a, "lot-field") && a.value().attr("data-id").is_some())
+            .and_then(|a| a.value().attr("data-id").map(String::from));
+        let conds = field_id
+            .and_then(|id| conds_by_id.get(&id).cloned())
+            .unwrap_or_default();
         let locale = group
             .and_then(|g| g.value().attr("data-locale").map(String::from))
             .filter(|s| !s.is_empty())
-            .or_else(|| if name.ends_with("[ru]") { Some("ru".into()) } else if name.ends_with("[en]") { Some("en".into()) } else { None })
+            .or_else(|| {
+                if name.ends_with("[ru]") {
+                    Some("ru".into())
+                } else if name.ends_with("[en]") {
+                    Some("en".into())
+                } else {
+                    None
+                }
+            })
             .unwrap_or_default();
-        let label = group.and_then(|g| g.select(&S_LABEL_CTL).next().or_else(|| g.select(&S_LABEL).next())).map(text).unwrap_or_default();
-        let hint = group.and_then(|g| g.select(&S_HELP).next()).map(text).unwrap_or_default();
-        let base = Field { name: name.clone(), label: label.clone(), locale, conds, hint, ..Default::default() };
+        let label = group
+            .and_then(|g| {
+                g.select(&S_LABEL_CTL)
+                    .next()
+                    .or_else(|| g.select(&S_LABEL).next())
+            })
+            .map(text)
+            .unwrap_or_default();
+        let hint = group
+            .and_then(|g| g.select(&S_HELP).next())
+            .map(text)
+            .unwrap_or_default();
+        let base = Field {
+            name: name.clone(),
+            label: label.clone(),
+            locale,
+            conds,
+            hint,
+            ..Default::default()
+        };
         match v.name() {
             "textarea" => {
                 let val: String = el.text().collect();
-                let val = val.strip_prefix("\r\n").or_else(|| val.strip_prefix('\n')).unwrap_or(&val).to_string();
-                fields.push(Field { kind: "textarea".into(), value: val, label: if label.is_empty() { name.clone() } else { label }, ..base });
+                let val = val
+                    .strip_prefix("\r\n")
+                    .or_else(|| val.strip_prefix('\n'))
+                    .unwrap_or(&val)
+                    .to_string();
+                fields.push(Field {
+                    kind: "textarea".into(),
+                    value: val,
+                    label: if label.is_empty() {
+                        name.clone()
+                    } else {
+                        label
+                    },
+                    ..base
+                });
             }
             "select" => {
                 let opts: Vec<(String, String)> = el
                     .select(&S_OPTION)
-                    .map(|o| (o.value().attr("value").unwrap_or("").to_string(), text(o).replace('\u{a0}', " ").trim().to_string()))
+                    .map(|o| {
+                        (
+                            o.value().attr("value").unwrap_or("").to_string(),
+                            text(o).replace('\u{a0}', " ").trim().to_string(),
+                        )
+                    })
                     .collect();
-                let val = el.select(&S_OPTION).find(|o| o.value().attr("selected").is_some()).and_then(|o| o.value().attr("value").map(String::from)).unwrap_or_default();
-                fields.push(Field { kind: "select".into(), value: val, options: opts, label: if label.is_empty() { name.clone() } else { label }, ..base });
+                let val = el
+                    .select(&S_OPTION)
+                    .find(|o| o.value().attr("selected").is_some())
+                    .and_then(|o| o.value().attr("value").map(String::from))
+                    .unwrap_or_default();
+                fields.push(Field {
+                    kind: "select".into(),
+                    value: val,
+                    options: opts,
+                    label: if label.is_empty() {
+                        name.clone()
+                    } else {
+                        label
+                    },
+                    ..base
+                });
             }
             _ => {
                 let ty = v.attr("type").unwrap_or("text").to_ascii_lowercase();
@@ -263,21 +393,44 @@ pub fn parse_form(html: &str) -> Result<Form, String> {
                             twins.insert(name.clone());
                             continue;
                         }
-                        fields.push(Field { kind: "hidden".into(), value: v.attr("value").unwrap_or("").into(), ..base });
+                        fields.push(Field {
+                            kind: "hidden".into(),
+                            value: v.attr("value").unwrap_or("").into(),
+                            ..base
+                        });
                     }
                     "checkbox" => {
-                        let lbl = el.parent().and_then(ElementRef::wrap).filter(|p| p.value().name() == "label").map(text).filter(|s| !s.is_empty()).unwrap_or(if label.is_empty() { name.clone() } else { label });
+                        let lbl = el
+                            .parent()
+                            .and_then(ElementRef::wrap)
+                            .filter(|p| p.value().name() == "label")
+                            .map(text)
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or(if label.is_empty() {
+                                name.clone()
+                            } else {
+                                label
+                            });
                         fields.retain(|f| f.name != name);
                         fields.push(Field {
                             kind: "checkbox".into(),
-                            value: if v.attr("checked").is_some() { "on".into() } else { String::new() },
+                            value: if v.attr("checked").is_some() {
+                                "on".into()
+                            } else {
+                                String::new()
+                            },
                             label: lbl,
                             empty_off: twins.contains(&name),
                             ..base
                         });
                     }
                     "radio" => {
-                        let opt_label = el.parent().and_then(ElementRef::wrap).map(text).filter(|s| !s.is_empty()).unwrap_or_else(|| v.attr("value").unwrap_or("").into());
+                        let opt_label = el
+                            .parent()
+                            .and_then(ElementRef::wrap)
+                            .map(text)
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or_else(|| v.attr("value").unwrap_or("").into());
                         let opt = (v.attr("value").unwrap_or("").to_string(), opt_label);
                         let checked = v.attr("checked").is_some();
                         match fields.iter_mut().find(|f| f.name == name) {
@@ -287,11 +440,23 @@ pub fn parse_form(html: &str) -> Result<Form, String> {
                                     f.value = opt.0;
                                 }
                             }
-                            None => fields.push(Field { kind: "select".into(), value: if checked { opt.0.clone() } else { String::new() }, options: vec![opt], ..base }),
+                            None => fields.push(Field {
+                                kind: "select".into(),
+                                value: if checked {
+                                    opt.0.clone()
+                                } else {
+                                    String::new()
+                                },
+                                options: vec![opt],
+                                ..base
+                            }),
                         }
                     }
                     _ => {
-                        let number = name == "price" || name == "amount" || ty == "number" || v.attr("inputmode") == Some("decimal");
+                        let number = name == "price"
+                            || name == "amount"
+                            || ty == "number"
+                            || v.attr("inputmode") == Some("decimal");
                         let lbl = match name.as_str() {
                             "amount" if label.is_empty() => "Наличие".into(),
                             "price" if label.is_empty() => "Цена".into(),
@@ -299,7 +464,11 @@ pub fn parse_form(html: &str) -> Result<Form, String> {
                             _ => label,
                         };
                         fields.push(Field {
-                            kind: if number { "number".into() } else { "text".into() },
+                            kind: if number {
+                                "number".into()
+                            } else {
+                                "text".into()
+                            },
                             value: v.attr("value").unwrap_or("").into(),
                             label: lbl,
                             placeholder: v.attr("placeholder").unwrap_or("").into(),
@@ -322,18 +491,31 @@ pub fn parse_form(html: &str) -> Result<Form, String> {
             .next()
             .and_then(|b| b.value().attr("data-app-data"))
             .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
-            .and_then(|v| v.get("csrf-token").and_then(|x| x.as_str()).map(String::from))
+            .and_then(|v| {
+                v.get("csrf-token")
+                    .and_then(|x| x.as_str())
+                    .map(String::from)
+            })
             .unwrap_or_default();
     }
     let db_amount = form
         .value()
         .attr("data-offer")
         .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
-        .and_then(|v| v.get("amount").and_then(|a| a.as_i64().or_else(|| a.as_str().and_then(|s| s.parse().ok()))));
+        .and_then(|v| {
+            v.get("amount").and_then(|a| {
+                a.as_i64()
+                    .or_else(|| a.as_str().and_then(|s| s.parse().ok()))
+            })
+        });
     Ok(Form {
         fields,
         csrf,
-        currency: form.select(&S_FEEDBACK).next().map(text).unwrap_or_default(),
+        currency: form
+            .select(&S_FEEDBACK)
+            .next()
+            .map(text)
+            .unwrap_or_default(),
         db_amount,
         images: form.select(&S_IMAGES).count(),
     })
@@ -342,9 +524,15 @@ pub fn parse_form(html: &str) -> Result<Form, String> {
 /// Подпись поля для редактора: русское имя, отметка языка.
 pub fn nice_label(f: &Field) -> String {
     let mut l = match f.name.as_str() {
-        "fields[summary][ru]" | "fields[summary][en]" if f.label.starts_with("fields") => "Краткое описание".to_string(),
-        "fields[desc][ru]" | "fields[desc][en]" if f.label.starts_with("fields") => "Подробное описание".to_string(),
-        "fields[payment_msg][ru]" | "fields[payment_msg][en]" if f.label.starts_with("fields") => "Сообщение покупателю после оплаты".to_string(),
+        "fields[summary][ru]" | "fields[summary][en]" if f.label.starts_with("fields") => {
+            "Краткое описание".to_string()
+        }
+        "fields[desc][ru]" | "fields[desc][en]" if f.label.starts_with("fields") => {
+            "Подробное описание".to_string()
+        }
+        "fields[payment_msg][ru]" | "fields[payment_msg][en]" if f.label.starts_with("fields") => {
+            "Сообщение покупателю после оплаты".to_string()
+        }
         "active" => "Активный лот".to_string(),
         "deactivate_after_sale" => "Деактивировать после продажи".to_string(),
         "auto_delivery" => "Автовыдача".to_string(),
@@ -384,7 +572,10 @@ mod tests {
         let react = f.get("fields[react]").unwrap().clone();
         assert!(f.visible(&react));
         let body = f.body();
-        assert!(body.contains(&("active".into(), "".into())) && body.contains(&("active".into(), "on".into())));
+        assert!(
+            body.contains(&("active".into(), "".into()))
+                && body.contains(&("active".into(), "on".into()))
+        );
         f.set("fields[type]", "");
         assert!(!f.visible(&react));
         assert!(!f.body().iter().any(|(k, _)| k == "fields[react]"));

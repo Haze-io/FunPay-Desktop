@@ -10,7 +10,9 @@ impl Ui {
     pub fn anim_ready(&mut self, key: &str, sheet: Image, info: anim::Info) {
         // большие листы для просмотра держим только для последней картинки
         if key.starts_with(&format!("{FULL}|")) {
-            self.ext.anims.retain(|k, _| !k.starts_with(&format!("{FULL}|")));
+            self.ext
+                .anims
+                .retain(|k, _| !k.starts_with(&format!("{FULL}|")));
         }
         self.ext.anims.insert(key.to_string(), (sheet, info));
     }
@@ -28,7 +30,11 @@ impl Ui {
         self.ext
             .anims
             .get(&crate::imgcache::key(FULL, url))
-            .or_else(|| self.ext.anims.get(&crate::imgcache::key(crate::ui::THUMB, url)))
+            .or_else(|| {
+                self.ext
+                    .anims
+                    .get(&crate::imgcache::key(crate::ui::THUMB, url))
+            })
             .map(|(s, i)| (s.clone(), i.to_ui()))
     }
 
@@ -38,13 +44,21 @@ impl Ui {
         let th = app.global::<Theme>();
         self.ext.wall_gen += 1;
         let gen = self.ext.wall_gen;
-        let alpha = if t.msg_alpha <= 0.01 { 1.0 } else { t.msg_alpha.clamp(0.2, 1.0) };
+        let alpha = if t.msg_alpha <= 0.01 {
+            1.0
+        } else {
+            t.msg_alpha.clamp(0.2, 1.0)
+        };
         th.set_c_msg_alpha(alpha);
         th.set_c_glass(t.glass);
         th.set_c_wall_anim(Anim::default());
         th.set_c_glass_anim(Anim::default());
         th.set_c_wall_tiled(t.wall_tiled);
-        let bytes = if t.wall.is_empty() { None } else { std::fs::read(&t.wall).ok() };
+        let bytes = if t.wall.is_empty() {
+            None
+        } else {
+            std::fs::read(&t.wall).ok()
+        };
         let first = bytes.as_ref().and_then(|b| image::load_from_memory(b).ok());
         let (Some(bytes), Some(first)) = (bytes, first) else {
             th.set_c_has_wall_img(false);
@@ -53,8 +67,16 @@ impl Ui {
             return;
         };
         let animated = anim::is_animated(&bytes);
-        let (wb, wbr) = if animated { (t.wall_blur, t.wall_bright) } else { (0.0, 100.0) };
-        let first = if first.width().max(first.height()) > 2560 { first.resize(2560, 2560, image::imageops::FilterType::Triangle) } else { first };
+        let (wb, wbr) = if animated {
+            (t.wall_blur, t.wall_bright)
+        } else {
+            (0.0, 100.0)
+        };
+        let first = if first.width().max(first.height()) > 2560 {
+            first.resize(2560, 2560, image::imageops::FilterType::Triangle)
+        } else {
+            first
+        };
         let mut rgba = first.to_rgba8();
         if animated {
             rgba = anim::brighten(anim::blur(rgba, wb), wbr);
@@ -72,8 +94,16 @@ impl Ui {
         }
         let glass = t.glass;
         std::thread::spawn(move || {
-            let wall = anim::sheet(&bytes, 1100, 24_000_000, &|i| anim::brighten(anim::blur(i, wb), wbr));
-            let gl = if glass { anim::sheet(&bytes, 360, 4_000_000, &|i| anim::blur(anim::brighten(i, wbr), gsig)) } else { None };
+            let wall = anim::sheet(&bytes, 1100, 24_000_000, &|i| {
+                anim::brighten(anim::blur(i, wb), wbr)
+            });
+            let gl = if glass {
+                anim::sheet(&bytes, 360, 4_000_000, &|i| {
+                    anim::blur(anim::brighten(i, wbr), gsig)
+                })
+            } else {
+                None
+            };
             let wall = wall.map(|s| (s.buf, s.info));
             let gl = gl.map(|s| (s.buf, s.info));
             crate::ui::post(move |u| {
@@ -105,7 +135,12 @@ pub fn glass_of(img: &image::RgbaImage, sigma: f32) -> image::RgbaImage {
     let (w, h) = img.dimensions();
     let k = 360.0 / w.max(h).max(1) as f32;
     let small = if k < 1.0 {
-        image::imageops::resize(img, ((w as f32 * k) as u32).max(1), ((h as f32 * k) as u32).max(1), image::imageops::FilterType::Triangle)
+        image::imageops::resize(
+            img,
+            ((w as f32 * k) as u32).max(1),
+            ((h as f32 * k) as u32).max(1),
+            image::imageops::FilterType::Triangle,
+        )
     } else {
         img.clone()
     };

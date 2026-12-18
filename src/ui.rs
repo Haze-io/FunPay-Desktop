@@ -5,7 +5,10 @@ use crate::config::{Config, PinnedMsg, UserFolder};
 use crate::imgcache::{self, ImgLoader};
 use crate::parse::{self, ChatItem, Message};
 use crate::worker::Cmd;
-use crate::{AccountRow, AppWindow, BrowserTab, ChatRow, FolderRow, KV, MsgRow, OfferRow, PackRow, ReviewRow, St, StickerCell, Theme, Tile, TradeRow, TxnRow};
+use crate::{
+    AccountRow, AppWindow, BrowserTab, ChatRow, FolderRow, MsgRow, OfferRow, PackRow, ReviewRow,
+    St, StickerCell, Theme, Tile, TradeRow, TxnRow, KV,
+};
 use slint::{Color, ComponentHandle, Image, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -225,7 +228,9 @@ pub fn post(f: impl FnOnce(&mut Ui) + Send + 'static) {
 fn run_or_retry(f: Box<dyn FnOnce(&mut Ui)>, tries: u32) {
     let busy = UI.with(|u| u.try_borrow_mut().is_err());
     if busy && tries < 50 {
-        slint::Timer::single_shot(std::time::Duration::from_millis(15), move || run_or_retry(f, tries + 1));
+        slint::Timer::single_shot(std::time::Duration::from_millis(15), move || {
+            run_or_retry(f, tries + 1)
+        });
         return;
     }
     with_ui(f);
@@ -243,11 +248,16 @@ const PAIRS: [(u32, u32); 8] = [
     (0xFF9FCB, 0xE2609C),
     (0x7FD0FF, 0x2E8BE0),
 ];
-const NAME_COLORS_LIGHT: [u32; 7] = [0xD54B5A, 0xD9822B, 0x7A5CD6, 0x3E9C3A, 0x2A9AA0, 0x3A7FD5, 0xC94C8E];
-const NAME_COLORS_DARK: [u32; 7] = [0xFF7A85, 0xFFAA5C, 0xB29BFF, 0x7FD46E, 0x5FD3D8, 0x6AB2FF, 0xFF85C0];
+const NAME_COLORS_LIGHT: [u32; 7] = [
+    0xD54B5A, 0xD9822B, 0x7A5CD6, 0x3E9C3A, 0x2A9AA0, 0x3A7FD5, 0xC94C8E,
+];
+const NAME_COLORS_DARK: [u32; 7] = [
+    0xFF7A85, 0xFFAA5C, 0xB29BFF, 0x7FD46E, 0x5FD3D8, 0x6AB2FF, 0xFF85C0,
+];
 
 fn hash(s: &str) -> usize {
-    s.bytes().fold(7usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize))
+    s.bytes()
+        .fold(7usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize))
 }
 
 fn rgb(c: u32) -> Color {
@@ -260,7 +270,10 @@ pub fn pair(seed: &str) -> (Color, Color) {
 }
 
 fn letter(name: &str) -> String {
-    name.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into())
+    name.chars()
+        .find(|c| c.is_alphanumeric())
+        .map(|c| c.to_uppercase().to_string())
+        .unwrap_or_else(|| "?".into())
 }
 
 fn nbsp(n: usize) -> String {
@@ -438,7 +451,9 @@ impl Ui {
             if let Some(app) = self.app() {
                 use slint::winit_030::WinitWindowAccessor;
                 app.window().with_winit_window(|w| {
-                    w.request_user_attention(Some(slint::winit_030::winit::window::UserAttentionType::Informational));
+                    w.request_user_attention(Some(
+                        slint::winit_030::winit::window::UserAttentionType::Informational,
+                    ));
                 });
             }
         }
@@ -522,7 +537,14 @@ impl Ui {
         self.rebuild_chats();
     }
 
-    fn special_row(&mut self, id: &str, kind: i32, name: &str, preview: &str, c: &Config) -> ChatRow {
+    fn special_row(
+        &mut self,
+        id: &str,
+        kind: i32,
+        name: &str,
+        preview: &str,
+        c: &Config,
+    ) -> ChatRow {
         let (c1, c2) = match kind {
             1 => (rgb(0x6FB2FF), rgb(0x2F6FD0)),
             3 => (rgb(0x5B8DEF), rgb(0x6A5BE2)),
@@ -548,7 +570,10 @@ impl Ui {
         let mut check = 0;
         let mut preview = parse::preview_text(&ch.preview);
         if let Some(mine) = c.last_outgoing.get(&ch.id) {
-            let p = parse::preview_text(&ch.preview).trim_end_matches("...").trim().to_lowercase();
+            let p = parse::preview_text(&ch.preview)
+                .trim_end_matches("...")
+                .trim()
+                .to_lowercase();
             let mine_p = parse::preview_text(mine).to_lowercase();
             let is_mine = if mine == "__image__" {
                 !ch.unread && (p.contains("изображение") || p.contains("image") || p.is_empty())
@@ -563,7 +588,11 @@ impl Ui {
         if preview.is_empty() {
             preview = "Изображение".into();
         }
-        let (key, av) = if parse::is_default_avatar(&ch.avatar) { (String::new(), None) } else { self.img(&ch.avatar, AV) };
+        let (key, av) = if parse::is_default_avatar(&ch.avatar) {
+            (String::new(), None)
+        } else {
+            self.img(&ch.avatar, AV)
+        };
         ChatRow {
             id: ch.id.clone().into(),
             kind: 0,
@@ -592,16 +621,33 @@ impl Ui {
     /// Строка для любого чата по id (для закреплённых и своих папок).
     fn row_for(&mut self, id: &str, c: &Config) -> Option<ChatRow> {
         match self.chat_key_kind(id) {
-            1 => Some(self.special_row("flood", 1, "Общий чат FunPay", "Чат всех пользователей FunPay", c)),
+            1 => Some(self.special_row(
+                "flood",
+                1,
+                "Общий чат FunPay",
+                "Чат всех пользователей FunPay",
+                c,
+            )),
             3 => {
                 if self.gchat_visible {
-                    Some(self.special_row("fpt", 3, "Чат FunPay Tools", "Общий чат пользователей FunPay Tools", c))
+                    Some(self.special_row(
+                        "fpt",
+                        3,
+                        "Чат FunPay Tools",
+                        "Общий чат пользователей FunPay Tools",
+                        c,
+                    ))
                 } else {
                     None
                 }
             }
             2 => {
-                let name = self.games.iter().find(|(_, n)| n == id).map(|(n, _)| n.clone()).unwrap_or_else(|| id.to_string());
+                let name = self
+                    .games
+                    .iter()
+                    .find(|(_, n)| n == id)
+                    .map(|(n, _)| n.clone())
+                    .unwrap_or_else(|| id.to_string());
                 Some(self.special_row(id, 2, &name, "Игровой чат", c))
             }
             _ => {
@@ -609,7 +655,11 @@ impl Ui {
                     Some(self.personal_row(&ch, c))
                 } else {
                     let (_, name) = c.known_chats.get(id).cloned()?;
-                    let ch = ChatItem { id: id.to_string(), name, ..Default::default() };
+                    let ch = ChatItem {
+                        id: id.to_string(),
+                        name,
+                        ..Default::default()
+                    };
                     Some(self.personal_row(&ch, c))
                 }
             }
@@ -618,21 +668,54 @@ impl Ui {
 
     fn folder_rows(&self, c: &Config) -> Vec<FolderRow> {
         let unread_in = |pred: &dyn Fn(&ChatItem) -> bool| -> i32 {
-            self.chats.iter().filter(|x| x.unread && !c.muted.contains(&x.id) && pred(x)).count() as i32
+            self.chats
+                .iter()
+                .filter(|x| x.unread && !c.muted.contains(&x.id) && pred(x))
+                .count() as i32
         };
         let main = unread_in(&|x| !c.archived.contains(&x.id));
         let mut v = vec![
-            FolderRow { id: "all".into(), name: "Все чаты".into(), icon: 0, unread: main },
-            FolderRow { id: "personal".into(), name: "Личные".into(), icon: 1, unread: main },
-            FolderRow { id: "unread".into(), name: "Непрочит.".into(), icon: 2, unread: main },
-            FolderRow { id: "common".into(), name: "Общие".into(), icon: 3, unread: 0 },
+            FolderRow {
+                id: "all".into(),
+                name: "Все чаты".into(),
+                icon: 0,
+                unread: main,
+            },
+            FolderRow {
+                id: "personal".into(),
+                name: "Личные".into(),
+                icon: 1,
+                unread: main,
+            },
+            FolderRow {
+                id: "unread".into(),
+                name: "Непрочит.".into(),
+                icon: 2,
+                unread: main,
+            },
+            FolderRow {
+                id: "common".into(),
+                name: "Общие".into(),
+                icon: 3,
+                unread: 0,
+            },
         ];
         for f in &c.folders {
             let set: HashSet<&String> = f.chats.iter().collect();
-            v.push(FolderRow { id: f.id.clone().into(), name: f.name.clone().into(), icon: 5, unread: unread_in(&|x| set.contains(&x.id)) });
+            v.push(FolderRow {
+                id: f.id.clone().into(),
+                name: f.name.clone().into(),
+                icon: 5,
+                unread: unread_in(&|x| set.contains(&x.id)),
+            });
         }
         if !c.archived.is_empty() {
-            v.push(FolderRow { id: "archive".into(), name: "Архив".into(), icon: 4, unread: unread_in(&|x| c.archived.contains(&x.id)) });
+            v.push(FolderRow {
+                id: "archive".into(),
+                name: "Архив".into(),
+                icon: 4,
+                unread: unread_in(&|x| c.archived.contains(&x.id)),
+            });
         }
         v
     }
@@ -640,12 +723,18 @@ impl Ui {
     pub fn rebuild_chats(&mut self) {
         let c = self.cfg.lock().unwrap().clone();
         let q = self.search.trim().to_lowercase();
-        let matches = |row: &ChatRow| q.is_empty() || row.name.to_lowercase().contains(&q) || row.preview.to_lowercase().contains(&q);
+        let matches = |row: &ChatRow| {
+            q.is_empty()
+                || row.name.to_lowercase().contains(&q)
+                || row.preview.to_lowercase().contains(&q)
+        };
         let mut rows: Vec<ChatRow> = Vec::new();
         let chats = self.chats.clone();
         let folder = self.folder.clone();
         // если выбранной папки больше нет, возвращаемся во «Все чаты»
-        if !BUILTIN.contains(&folder.as_str()) && !c.folders.iter().any(|f| f.id == folder) || (folder == "archive" && c.archived.is_empty()) {
+        if !BUILTIN.contains(&folder.as_str()) && !c.folders.iter().any(|f| f.id == folder)
+            || (folder == "archive" && c.archived.is_empty())
+        {
             self.folder = "all".into();
             self.st(|s| s.set_folder("all".into()));
             return self.rebuild_chats();
@@ -683,12 +772,18 @@ impl Ui {
                         }
                     }
                 }
-                for ch in chats.iter().filter(|x| !c.archived.contains(&x.id) && !pinned.contains(&x.id)) {
+                for ch in chats
+                    .iter()
+                    .filter(|x| !c.archived.contains(&x.id) && !pinned.contains(&x.id))
+                {
                     rows.push(self.personal_row(ch, &c));
                 }
             }
             "unread" => {
-                for ch in chats.iter().filter(|x| x.unread && !c.archived.contains(&x.id)) {
+                for ch in chats
+                    .iter()
+                    .filter(|x| x.unread && !c.archived.contains(&x.id))
+                {
                     rows.push(self.personal_row(ch, &c));
                 }
             }
@@ -698,9 +793,21 @@ impl Ui {
                 }
             }
             "common" => {
-                rows.push(self.special_row("flood", 1, "Общий чат FunPay", "Чат всех пользователей FunPay", &c));
+                rows.push(self.special_row(
+                    "flood",
+                    1,
+                    "Общий чат FunPay",
+                    "Чат всех пользователей FunPay",
+                    &c,
+                ));
                 if self.gchat_visible {
-                    rows.push(self.special_row("fpt", 3, "Чат FunPay Tools", "Общий чат пользователей FunPay Tools", &c));
+                    rows.push(self.special_row(
+                        "fpt",
+                        3,
+                        "Чат FunPay Tools",
+                        "Общий чат пользователей FunPay Tools",
+                        &c,
+                    ));
                 }
                 let games: Vec<(String, String)> = self.games.clone();
                 let mut header = false;
@@ -708,7 +815,11 @@ impl Ui {
                     let r = self.special_row(&node, 2, &name, "Игровой чат", &c);
                     if matches(&r) {
                         if !header {
-                            rows.push(ChatRow { kind: 9, name: "Игровые чаты".into(), ..Default::default() });
+                            rows.push(ChatRow {
+                                kind: 9,
+                                name: "Игровые чаты".into(),
+                                ..Default::default()
+                            });
                             header = true;
                         }
                         rows.push(r);
@@ -717,7 +828,11 @@ impl Ui {
             }
             fid => {
                 if let Some(f) = c.folders.iter().find(|f| f.id == fid).cloned() {
-                    let mut ids: Vec<String> = pinned.iter().filter(|p| f.chats.contains(p)).cloned().collect();
+                    let mut ids: Vec<String> = pinned
+                        .iter()
+                        .filter(|p| f.chats.contains(p))
+                        .cloned()
+                        .collect();
                     ids.extend(f.chats.iter().filter(|x| !pinned.contains(x)).cloned());
                     for id in ids {
                         if let Some(r) = self.row_for(&id, &c) {
@@ -733,9 +848,18 @@ impl Ui {
         self.st(|s| s.set_folders(model(folders)));
         self.widgets_unread(total);
         if let Some(app) = self.app() {
-            app.set_win_title(if total > 0 { format!("FunPay Tools ({total})") } else { "FunPay Tools".into() }.into());
+            app.set_win_title(
+                if total > 0 {
+                    format!("FunPay Tools ({total})")
+                } else {
+                    "FunPay Tools".into()
+                }
+                .into(),
+            );
         }
-        sync_model(&self.chats_model, rows, |a, b| a.id == b.id && a.kind == b.kind);
+        sync_model(&self.chats_model, rows, |a, b| {
+            a.id == b.id && a.kind == b.kind
+        });
         self.sync_cur_flags();
     }
 
@@ -758,7 +882,11 @@ impl Ui {
     }
 
     pub fn chat_menu(&mut self, id: String, kind: i32, action: String, arg: String) {
-        let name = self.chats.iter().find(|c| c.id == id).map(|c| c.name.clone());
+        let name = self
+            .chats
+            .iter()
+            .find(|c| c.id == id)
+            .map(|c| c.name.clone());
         {
             let mut c = self.cfg.lock().unwrap();
             match action.as_str() {
@@ -835,13 +963,29 @@ impl Ui {
         if name.is_empty() {
             return;
         }
-        let chat = self.st(|s| s.get_folder_dialog_chat().to_string()).unwrap_or_default();
+        let chat = self
+            .st(|s| s.get_folder_dialog_chat().to_string())
+            .unwrap_or_default();
         let kind = self.chat_key_kind(&chat);
-        let chat_name = self.chats.iter().find(|c| c.id == chat).map(|c| c.name.clone());
+        let chat_name = self
+            .chats
+            .iter()
+            .find(|c| c.id == chat)
+            .map(|c| c.name.clone());
         {
             let mut c = self.cfg.lock().unwrap();
-            let n = c.folders.iter().filter_map(|f| f.id.trim_start_matches('f').parse::<u32>().ok()).max().unwrap_or(0) + 1;
-            let mut f = UserFolder { id: format!("f{n}"), name: name.chars().take(24).collect(), chats: vec![] };
+            let n = c
+                .folders
+                .iter()
+                .filter_map(|f| f.id.trim_start_matches('f').parse::<u32>().ok())
+                .max()
+                .unwrap_or(0)
+                + 1;
+            let mut f = UserFolder {
+                id: format!("f{n}"),
+                name: name.chars().take(24).collect(),
+                chats: vec![],
+            };
             if !chat.is_empty() {
                 f.chats.push(chat.clone());
                 if let Some(nm) = chat_name {
@@ -871,7 +1015,12 @@ impl Ui {
     // ------------------------------------------------------------ открытие чата
 
     pub fn open_chat(&mut self, id: String, kind: i32) {
-        let name = self.chats.iter().find(|c| c.id == id).map(|c| c.name.clone()).unwrap_or_default();
+        let name = self
+            .chats
+            .iter()
+            .find(|c| c.id == id)
+            .map(|c| c.name.clone())
+            .unwrap_or_default();
         self.open_chat_named(id, kind, name);
     }
 
@@ -882,15 +1031,30 @@ impl Ui {
         self.gen += 1;
         let gen = self.gen;
         let (title, subtitle) = match kind {
-            1 => ("Общий чат FunPay".to_string(), "чат всех пользователей".to_string()),
+            1 => (
+                "Общий чат FunPay".to_string(),
+                "чат всех пользователей".to_string(),
+            ),
             2 => (
-                self.games.iter().find(|(_, n)| *n == id).map(|(n, _)| n.clone()).unwrap_or_else(|| id.clone()),
+                self.games
+                    .iter()
+                    .find(|(_, n)| *n == id)
+                    .map(|(n, _)| n.clone())
+                    .unwrap_or_else(|| id.clone()),
                 "игровой чат".to_string(),
             ),
-            3 => ("Чат FunPay Tools".to_string(), "общий чат пользователей FunPay Tools".to_string()),
+            3 => (
+                "Чат FunPay Tools".to_string(),
+                "общий чат пользователей FunPay Tools".to_string(),
+            ),
             _ => (name, String::new()),
         };
-        let avatar = self.chats.iter().find(|c| c.id == id).map(|c| c.avatar.clone()).unwrap_or_default();
+        let avatar = self
+            .chats
+            .iter()
+            .find(|c| c.id == id)
+            .map(|c| c.avatar.clone())
+            .unwrap_or_default();
         if kind == 2 {
             let mut c = self.cfg.lock().unwrap();
             c.recent_games.retain(|n| *n != id);
@@ -898,7 +1062,15 @@ impl Ui {
             c.recent_games.truncate(5);
             c.save();
         }
-        self.cur = Some(Cur { id: id.clone(), kind, gen, title: title.clone(), peer_id: String::new(), peer_avatar: avatar, msgs: vec![] });
+        self.cur = Some(Cur {
+            id: id.clone(),
+            kind,
+            gen,
+            title: title.clone(),
+            peer_id: String::new(),
+            peer_avatar: avatar,
+            msgs: vec![],
+        });
         self.rebuild_sched();
         self.reply = None;
         self.msgs_model.set_vec(vec![]);
@@ -929,7 +1101,11 @@ impl Ui {
             s.set_ai_orig("".into());
             s.set_cmd_hits(Default::default());
         });
-        let nick = if kind == 0 { self.nick(&title) } else { Default::default() };
+        let nick = if kind == 0 {
+            self.nick(&title)
+        } else {
+            Default::default()
+        };
         self.st(|s| s.set_cur_nick(nick));
         self.rebuild_chats();
         // сохранённая переписка видна сразу, свежая придёт следом
@@ -1013,7 +1189,13 @@ impl Ui {
         });
     }
 
-    pub fn header_refreshed(&mut self, gen: u64, status: String, lot_name: String, lot_url: String) {
+    pub fn header_refreshed(
+        &mut self,
+        gen: u64,
+        status: String,
+        lot_name: String,
+        lot_url: String,
+    ) {
         if self.cur.as_ref().map(|c| c.gen) != Some(gen) {
             return;
         }
@@ -1034,7 +1216,8 @@ impl Ui {
         let Some(cur) = &self.cur else { return };
         let (fpt, show) = {
             let c = self.cfg.lock().unwrap();
-            let fpt = cur.kind == 0 && !cur.peer_id.is_empty() && c.fpt_users.contains(&cur.peer_id);
+            let fpt =
+                cur.kind == 0 && !cur.peer_id.is_empty() && c.fpt_users.contains(&cur.peer_id);
             (fpt, fpt && !c.fpt_dismissed.contains(&cur.peer_id))
         };
         self.st(|s| {
@@ -1136,7 +1319,9 @@ impl Ui {
     }
 
     pub fn load_older(&mut self) {
-        let busy = self.st(|s| s.get_loading_older() || !s.get_has_older()).unwrap_or(true);
+        let busy = self
+            .st(|s| s.get_loading_older() || !s.get_has_older())
+            .unwrap_or(true);
         if busy || self.cur.is_none() {
             return;
         }
@@ -1193,7 +1378,14 @@ impl Ui {
         };
         self.next_local += 1;
         let local = self.next_local;
-        self.pending.push(Pending { local, chat, text: text.clone(), image: None, state: 1, at: Instant::now() });
+        self.pending.push(Pending {
+            local,
+            chat,
+            text: text.clone(),
+            image: None,
+            state: 1,
+            at: Instant::now(),
+        });
         self.st(|s| {
             s.set_send_error("".into());
             s.set_reply_key("".into());
@@ -1213,7 +1405,14 @@ impl Ui {
         for p in paths {
             self.next_local += 1;
             let local = self.next_local;
-            self.pending.push(Pending { local, chat: chat.clone(), text: String::new(), image: Some(p.clone()), state: 1, at: Instant::now() });
+            self.pending.push(Pending {
+                local,
+                chat: chat.clone(),
+                text: String::new(),
+                image: Some(p.clone()),
+                state: 1,
+                at: Instant::now(),
+            });
             self.send(Cmd::SendImage { local, path: p });
         }
         self.rebuild_msgs();
@@ -1240,12 +1439,22 @@ impl Ui {
     }
 
     pub fn retry(&mut self, key: String) {
-        let Some(local) = key.strip_prefix('p').and_then(|k| k.parse::<u64>().ok()) else { return };
-        let Some(p) = self.pending.iter_mut().find(|p| p.local == local) else { return };
+        let Some(local) = key.strip_prefix('p').and_then(|k| k.parse::<u64>().ok()) else {
+            return;
+        };
+        let Some(p) = self.pending.iter_mut().find(|p| p.local == local) else {
+            return;
+        };
         p.state = 1;
         let cmd = match &p.image {
-            Some(path) => Cmd::SendImage { local, path: path.clone() },
-            None => Cmd::SendText { local, text: p.text.clone() },
+            Some(path) => Cmd::SendImage {
+                local,
+                path: path.clone(),
+            },
+            None => Cmd::SendText {
+                local,
+                text: p.text.clone(),
+            },
         };
         self.st(|s| s.set_send_error("".into()));
         self.rebuild_msgs();
@@ -1254,7 +1463,8 @@ impl Ui {
 
     pub fn sweep_pending(&mut self) {
         let before = self.pending.len();
-        self.pending.retain(|p| !(p.state == 0 && p.at.elapsed().as_secs() > 12));
+        self.pending
+            .retain(|p| !(p.state == 0 && p.at.elapsed().as_secs() > 12));
         if self.pending.len() != before {
             self.rebuild_msgs();
         }
@@ -1285,10 +1495,17 @@ impl Ui {
 
     fn rebuild_sendbox(&mut self) {
         let paths = self.sendbox.clone();
-        let urls: Vec<String> = paths.iter().map(|p| format!("file://{}", p.to_string_lossy())).collect();
+        let urls: Vec<String> = paths
+            .iter()
+            .map(|p| format!("file://{}", p.to_string_lossy()))
+            .collect();
         let aspect = urls
             .first()
-            .and_then(|u| self.imgs.get(&imgcache::key(THUMB, u)).map(|(_, w, h)| *h as f32 / (*w).max(1) as f32))
+            .and_then(|u| {
+                self.imgs
+                    .get(&imgcache::key(THUMB, u))
+                    .map(|(_, w, h)| *h as f32 / (*w).max(1) as f32)
+            })
             .unwrap_or(0.75);
         let (geo, ratio) = album::layout(urls.len(), aspect);
         let mut tiles = Vec::new();
@@ -1297,7 +1514,17 @@ impl Ui {
             let g = geo[i];
             let has = im.is_some();
             let (img, anim) = self.tile_img(&key, im.map(|x| x.0));
-            tiles.push(Tile { has, img, anim, x: g.x, y: g.y, w: g.w, h: g.h, url: u.clone().into(), key: key.into() });
+            tiles.push(Tile {
+                has,
+                img,
+                anim,
+                x: g.x,
+                y: g.y,
+                w: g.w,
+                h: g.h,
+                url: u.clone().into(),
+                key: key.into(),
+            });
         }
         let n = tiles.len() as i32;
         self.st(|s| {
@@ -1331,13 +1558,20 @@ impl Ui {
         let my = self.me.id.clone();
         let mut msgs = cur.msgs.clone();
         let chat = cur.id.clone();
-        let now = if kind == 3 { chrono::Local::now().naive_local() } else { crate::fp::now_msk() };
+        let now = if kind == 3 {
+            chrono::Local::now().naive_local()
+        } else {
+            crate::fp::now_msk()
+        };
         let pinned = self.cfg.lock().unwrap().pinned_msgs.get(&chat).cloned();
         let mut pend_state: HashMap<u64, i32> = HashMap::new();
         for p in self.pending.iter().filter(|p| p.chat == chat) {
             let id = u64::MAX - p.local;
             pend_state.insert(id, p.state);
-            let file = p.image.as_ref().map(|path| format!("file://{}", path.to_string_lossy()));
+            let file = p
+                .image
+                .as_ref()
+                .map(|path| format!("file://{}", path.to_string_lossy()));
             msgs.push(Message {
                 id,
                 author_id: my.clone(),
@@ -1353,7 +1587,10 @@ impl Ui {
         let blocks = album::group(&msgs);
         let mut rows: Vec<MsgRow> = Vec::with_capacity(blocks.len() + 8);
         let mut last_day = None;
-        let dark = self.app().map(|a| a.global::<Theme>().get_dark()).unwrap_or(false);
+        let dark = self
+            .app()
+            .map(|a| a.global::<Theme>().get_dark())
+            .unwrap_or(false);
         let first_of = |b: &Block| -> usize {
             match b {
                 Block::Single(i) => *i,
@@ -1388,32 +1625,80 @@ impl Ui {
                 let d = ts.date();
                 if last_day != Some(d) {
                     last_day = Some(d);
-                    rows.push(MsgRow { kind: 1, key: format!("d{d}").into(), text: parse::day_label(d, now.date()).into(), ..Default::default() });
+                    rows.push(MsgRow {
+                        kind: 1,
+                        key: format!("d{d}").into(),
+                        text: parse::day_label(d, now.date()).into(),
+                        ..Default::default()
+                    });
                 }
             }
-            let prev = if bi > 0 { Some(&msgs[last_of(&blocks[bi - 1])]) } else { None };
+            let prev = if bi > 0 {
+                Some(&msgs[last_of(&blocks[bi - 1])])
+            } else {
+                None
+            };
             let next = blocks.get(bi + 1).map(|nb| &msgs[first_of(nb)]);
-            let day_break_next = next.map(|n| n.ts.map(|t| t.date()) != last.ts.map(|t| t.date())).unwrap_or(false);
-            let group_start = prev.map(|p| !same_group(p, first)).unwrap_or(true) || rows.last().map(|r| r.kind == 1).unwrap_or(false);
-            let tail = next.map(|n| !same_group(last, n) || day_break_next).unwrap_or(true);
+            let day_break_next = next
+                .map(|n| n.ts.map(|t| t.date()) != last.ts.map(|t| t.date()))
+                .unwrap_or(false);
+            let group_start = prev.map(|p| !same_group(p, first)).unwrap_or(true)
+                || rows.last().map(|r| r.kind == 1).unwrap_or(false);
+            let tail = next
+                .map(|n| !same_group(last, n) || day_break_next)
+                .unwrap_or(true);
             let out = first.author_id == my && !my.is_empty();
             let system = first.author_id == "0";
             let show_author = (group_chat && !out && group_start) || (system && group_start);
             let show_avatar = group_chat && !out && tail;
-            let (av_key, av_img) = if show_avatar && !parse::is_default_avatar(&first.avatar) { self.img(&first.avatar, AV) } else { (String::new(), None) };
+            let (av_key, av_img) = if show_avatar && !parse::is_default_avatar(&first.avatar) {
+                self.img(&first.avatar, AV)
+            } else {
+                (String::new(), None)
+            };
             let (c1, c2) = pair(&first.author);
-            let colors = if dark { NAME_COLORS_DARK } else { NAME_COLORS_LIGHT };
-            let author_color = if system { if dark { rgb(0x6AB2FF) } else { rgb(0x3A7FD5) } } else { rgb(colors[hash(&first.author_id) % colors.len()]) };
-            let is_pending = pend_state.contains_key(&first.id) || pend_state.contains_key(&last.id);
-            let state = pend_state.get(&last.id).copied().or_else(|| pend_state.get(&first.id).copied()).unwrap_or(0);
-            let time = if is_pending && state != 0 { parse::short_time(Some(now), "") } else { parse::short_time(last.ts, &last.date_raw) };
-            let time_full = if is_pending && state != 0 { now.format("%H:%M:%S").to_string() } else { last.ts.map(|t| t.format("%H:%M:%S").to_string()).unwrap_or_default() };
+            let colors = if dark {
+                NAME_COLORS_DARK
+            } else {
+                NAME_COLORS_LIGHT
+            };
+            let author_color = if system {
+                if dark {
+                    rgb(0x6AB2FF)
+                } else {
+                    rgb(0x3A7FD5)
+                }
+            } else {
+                rgb(colors[hash(&first.author_id) % colors.len()])
+            };
+            let is_pending =
+                pend_state.contains_key(&first.id) || pend_state.contains_key(&last.id);
+            let state = pend_state
+                .get(&last.id)
+                .copied()
+                .or_else(|| pend_state.get(&first.id).copied())
+                .unwrap_or(0);
+            let time = if is_pending && state != 0 {
+                parse::short_time(Some(now), "")
+            } else {
+                parse::short_time(last.ts, &last.date_raw)
+            };
+            let time_full = if is_pending && state != 0 {
+                now.format("%H:%M:%S").to_string()
+            } else {
+                last.ts
+                    .map(|t| t.format("%H:%M:%S").to_string())
+                    .unwrap_or_default()
+            };
             let (raw_text, tiles, ratio, is_album) = match b {
                 Block::Single(i) => (msgs[*i].text.clone(), vec![], 0.0, false),
                 Block::Album { images, caption } => {
                     let aspect = if images.len() == 1 {
                         let u = msgs[images[0]].thumb.clone().unwrap_or_default();
-                        self.imgs.get(&imgcache::key(THUMB, &u)).map(|(_, w, h)| *h as f32 / (*w).max(1) as f32).unwrap_or(0.75)
+                        self.imgs
+                            .get(&imgcache::key(THUMB, &u))
+                            .map(|(_, w, h)| *h as f32 / (*w).max(1) as f32)
+                            .unwrap_or(0.75)
                     } else {
                         0.75
                     };
@@ -1438,13 +1723,19 @@ impl Ui {
                             key: key.into(),
                         });
                     }
-                    (caption.map(|c| msgs[c].text.clone()).unwrap_or_default(), tiles, h, true)
+                    (
+                        caption.map(|c| msgs[c].text.clone()).unwrap_or_default(),
+                        tiles,
+                        h,
+                        true,
+                    )
                 }
             };
             // ответ «╭─ ⤸ цитата\n╰ текст»
             let (quote, body) = parse::split_reply(&raw_text);
             let text = parse::display_text(&body);
-            let (mut has_reply, mut reply_author, mut reply_text, mut reply_key) = (false, String::new(), String::new(), String::new());
+            let (mut has_reply, mut reply_author, mut reply_text, mut reply_key) =
+                (false, String::new(), String::new(), String::new());
             if let Some(q) = quote {
                 has_reply = true;
                 let qn = squash(&q).trim_end_matches('…').to_lowercase();
@@ -1468,23 +1759,54 @@ impl Ui {
                     reply_author = a;
                 }
             }
-            let key = if is_pending { format!("p{}", u64::MAX - first.id) } else { first.id.to_string() };
-            let author_name = if system { "FunPay".to_string() } else { first.author.clone() };
+            let key = if is_pending {
+                format!("p{}", u64::MAX - first.id)
+            } else {
+                first.id.to_string()
+            };
+            let author_name = if system {
+                "FunPay".to_string()
+            } else {
+                first.author.clone()
+            };
             seen.push((
                 key.clone(),
-                if out { "Вы".into() } else { author_name.clone() },
-                if is_album && text.is_empty() { "изображение".into() } else { squash(&text).to_lowercase() },
+                if out {
+                    "Вы".into()
+                } else {
+                    author_name.clone()
+                },
+                if is_album && text.is_empty() {
+                    "изображение".into()
+                } else {
+                    squash(&text).to_lowercase()
+                },
             ));
             let spacer = if text.is_empty() {
                 String::new()
             } else {
-                let w = time.chars().count() as f32 * 6.4 + if out { 22.0 } else { 6.0 } + if state == 2 { 18.0 } else { 0.0 } + 12.0
-                    + if pinned.as_ref().map(|p| p.key == key).unwrap_or(false) { 16.0 } else { 0.0 };
+                let w = time.chars().count() as f32 * 6.4
+                    + if out { 22.0 } else { 6.0 }
+                    + if state == 2 { 18.0 } else { 0.0 }
+                    + 12.0
+                    + if pinned.as_ref().map(|p| p.key == key).unwrap_or(false) {
+                        16.0
+                    } else {
+                        0.0
+                    };
                 nbsp((w / 3.9).ceil() as usize)
             };
-            let orders = if system { parse::find_order_ids(&raw_text) } else { vec![] };
+            let orders = if system {
+                parse::find_order_ids(&raw_text)
+            } else {
+                vec![]
+            };
             let (has_links, link_spans, rich) = Ui::msg_links(&text, &spacer);
-            let author_nick = if show_author && !system { self.nick(&author_name) } else { Default::default() };
+            let author_nick = if show_author && !system {
+                self.nick(&author_name)
+            } else {
+                Default::default()
+            };
             let is_pinned = pinned.as_ref().map(|p| p.key == key).unwrap_or(false);
             pin_seen |= is_pinned;
             rows.push(MsgRow {
@@ -1496,7 +1818,11 @@ impl Ui {
                 show_author,
                 author: author_name.into(),
                 author_id: first.author_id.clone().into(),
-                frame: if show_avatar { self.user_frame(&first.author_id) } else { 0 },
+                frame: if show_avatar {
+                    self.user_frame(&first.author_id)
+                } else {
+                    0
+                },
                 author_color,
                 show_avatar,
                 has_avatar: av_img.is_some(),
@@ -1538,14 +1864,31 @@ impl Ui {
             None => s.set_pin_key("".into()),
         });
         // выделение сообщений держится за ключи: подгрузка истории сверху сдвигает индексы
-        let sel = self.st(|s| (s.get_msel_a(), s.get_msel_b())).unwrap_or((-1, -1));
-        let key_at = |i: i32| if i >= 0 { self.msgs_model.row_data(i as usize).map(|r| r.key.to_string()) } else { None };
+        let sel = self
+            .st(|s| (s.get_msel_a(), s.get_msel_b()))
+            .unwrap_or((-1, -1));
+        let key_at = |i: i32| {
+            if i >= 0 {
+                self.msgs_model
+                    .row_data(i as usize)
+                    .map(|r| r.key.to_string())
+            } else {
+                None
+            }
+        };
         let (ka, kb) = (key_at(sel.0), key_at(sel.1));
         sync_model(&self.msgs_model, rows, |a, b| a.key == b.key);
         if sel.0 >= 0 {
             let find = |k: &Option<String>| -> i32 {
                 k.as_ref()
-                    .and_then(|k| (0..self.msgs_model.row_count()).find(|&i| self.msgs_model.row_data(i).map(|r| r.key.as_str() == k).unwrap_or(false)))
+                    .and_then(|k| {
+                        (0..self.msgs_model.row_count()).find(|&i| {
+                            self.msgs_model
+                                .row_data(i)
+                                .map(|r| r.key.as_str() == k)
+                                .unwrap_or(false)
+                        })
+                    })
                     .map(|i| i as i32)
                     .unwrap_or(-1)
             };
@@ -1573,7 +1916,10 @@ impl Ui {
     }
 
     pub fn selected_msgs_count(&self, a: i32, b: i32) -> i32 {
-        self.sel_range(a, b).filter_map(|i| self.msgs_model.row_data(i)).filter(|r| r.kind == 0).count() as i32
+        self.sel_range(a, b)
+            .filter_map(|i| self.msgs_model.row_data(i))
+            .filter(|r| r.kind == 0)
+            .count() as i32
     }
 
     /// Текст выделенных сообщений: перед каждым автор и время, дата берётся из ближайшей плашки с датой выше.
@@ -1593,40 +1939,88 @@ impl Ui {
         }
         let mut out: Vec<String> = Vec::new();
         for i in range {
-            let Some(r) = self.msgs_model.row_data(i) else { continue };
+            let Some(r) = self.msgs_model.row_data(i) else {
+                continue;
+            };
             if r.kind == 1 {
                 date = r.text.to_string();
                 continue;
             }
-            let who = if !r.author.is_empty() { r.author.to_string() } else if r.out { "Вы".to_string() } else { "Собеседник".to_string() };
-            let time = if !r.time_full.is_empty() { r.time_full.to_string() } else { r.time.to_string() };
-            let when = [date.as_str(), time.as_str()].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(" ");
+            let who = if !r.author.is_empty() {
+                r.author.to_string()
+            } else if r.out {
+                "Вы".to_string()
+            } else {
+                "Собеседник".to_string()
+            };
+            let time = if !r.time_full.is_empty() {
+                r.time_full.to_string()
+            } else {
+                r.time.to_string()
+            };
+            let when = [date.as_str(), time.as_str()]
+                .iter()
+                .filter(|x| !x.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" ");
             let mut body = r.text.to_string();
             if r.album && r.tiles.row_count() > 0 {
-                let pics: Vec<String> = (0..r.tiles.row_count()).filter_map(|j| r.tiles.row_data(j)).map(|t| t.url.to_string()).collect();
+                let pics: Vec<String> = (0..r.tiles.row_count())
+                    .filter_map(|j| r.tiles.row_data(j))
+                    .map(|t| t.url.to_string())
+                    .collect();
                 let pics = pics.join("\n");
-                body = if body.is_empty() { pics } else { format!("{pics}\n{body}") };
+                body = if body.is_empty() {
+                    pics
+                } else {
+                    format!("{pics}\n{body}")
+                };
             }
-            out.push(if when.is_empty() { format!("{who}:\n{body}") } else { format!("{who}, [{when}]\n{body}") });
+            out.push(if when.is_empty() {
+                format!("{who}:\n{body}")
+            } else {
+                format!("{who}, [{when}]\n{body}")
+            });
         }
         out.join("\n\n")
     }
 
     fn row_by_key(&self, key: &str) -> Option<MsgRow> {
-        (0..self.msgs_model.row_count()).filter_map(|i| self.msgs_model.row_data(i)).find(|r| r.key == key)
+        (0..self.msgs_model.row_count())
+            .filter_map(|i| self.msgs_model.row_data(i))
+            .find(|r| r.key == key)
     }
 
     pub fn msg_action(&mut self, key: String, action: String) {
-        let Some(row) = self.row_by_key(&key) else { return };
+        let Some(row) = self.row_by_key(&key) else {
+            return;
+        };
         let chat = self.cur.as_ref().map(|c| c.id.clone()).unwrap_or_default();
-        let author = if row.out { "Вы".to_string() } else { row.author.to_string() };
-        let text = if row.text.is_empty() && row.album { "Изображение".to_string() } else { row.text.to_string() };
+        let author = if row.out {
+            "Вы".to_string()
+        } else {
+            row.author.to_string()
+        };
+        let text = if row.text.is_empty() && row.album {
+            "Изображение".to_string()
+        } else {
+            row.text.to_string()
+        };
         match action.as_str() {
             "reply" => {
-                self.reply = Some(Reply { key: key.clone(), author: author.clone(), text: text.clone() });
+                self.reply = Some(Reply {
+                    key: key.clone(),
+                    author: author.clone(),
+                    text: text.clone(),
+                });
                 self.st(|s| {
                     s.set_reply_key(key.clone().into());
-                    s.set_reply_author(if row.out { "себе".into() } else { author.clone().into() });
+                    s.set_reply_author(if row.out {
+                        "себе".into()
+                    } else {
+                        author.clone().into()
+                    });
                     s.set_reply_text(squash(&text).into());
                 });
                 if let Some(app) = self.app() {
@@ -1635,7 +2029,14 @@ impl Ui {
             }
             "pin" => {
                 let mut c = self.cfg.lock().unwrap();
-                c.pinned_msgs.insert(chat, PinnedMsg { key, author, text: squash(&text).chars().take(200).collect() });
+                c.pinned_msgs.insert(
+                    chat,
+                    PinnedMsg {
+                        key,
+                        author,
+                        text: squash(&text).chars().take(200).collect(),
+                    },
+                );
                 c.save();
                 drop(c);
                 self.rebuild_msgs();
@@ -1762,8 +2163,14 @@ impl Ui {
         if !self.sendbox.is_empty() && key.starts_with(&format!("{THUMB}|file://")) {
             self.rebuild_sendbox();
         }
-        if !self.viewer_url.is_empty() && (imgcache::key(FULL, &self.viewer_url) == key || self.ext.anims.contains_key(&key) && key.ends_with(&format!("|{}", self.viewer_url))) {
-            let (vi, va) = self.viewer_anim(&self.viewer_url.clone()).unwrap_or((img.clone(), Default::default()));
+        if !self.viewer_url.is_empty()
+            && (imgcache::key(FULL, &self.viewer_url) == key
+                || self.ext.anims.contains_key(&key)
+                    && key.ends_with(&format!("|{}", self.viewer_url)))
+        {
+            let (vi, va) = self
+                .viewer_anim(&self.viewer_url.clone())
+                .unwrap_or((img.clone(), Default::default()));
             self.st(|s| {
                 s.set_viewer_img(vi);
                 s.set_viewer_anim(va);
@@ -1796,14 +2203,22 @@ impl Ui {
         let idx = self.viewer_list.iter().position(|u| *u == url).unwrap_or(0) as i32;
         let count = self.viewer_list.len() as i32;
         let (_, im) = self.img(&url, FULL);
-        let thumb = self.imgs.iter().find(|(k, _)| k.ends_with(&format!("|{url}"))).map(|(_, v)| v.0.clone());
+        let thumb = self
+            .imgs
+            .iter()
+            .find(|(k, _)| k.ends_with(&format!("|{url}")))
+            .map(|(_, v)| v.0.clone());
         let anim = self.viewer_anim(&url);
         self.st(|s| {
             s.set_viewer_url(url.clone().into());
             s.set_viewer_open(true);
             s.set_viewer_index(idx);
             s.set_viewer_count(count);
-            match anim.map(|(i, a)| (i, a)).or(im.map(|x| (x.0, Default::default()))).or(thumb.map(|t| (t, Default::default()))) {
+            match anim
+                .map(|(i, a)| (i, a))
+                .or(im.map(|x| (x.0, Default::default())))
+                .or(thumb.map(|t| (t, Default::default())))
+            {
                 Some((i, a)) => {
                     s.set_viewer_img(i);
                     s.set_viewer_anim(a);
@@ -1815,7 +2230,12 @@ impl Ui {
     }
 
     pub fn viewer_step(&mut self, d: i32) {
-        let idx = self.viewer_list.iter().position(|u| *u == self.viewer_url).unwrap_or(0) as i32 + d;
+        let idx = self
+            .viewer_list
+            .iter()
+            .position(|u| *u == self.viewer_url)
+            .unwrap_or(0) as i32
+            + d;
         if idx >= 0 && (idx as usize) < self.viewer_list.len() {
             let u = self.viewer_list[idx as usize].clone();
             self.show_viewer(u);
@@ -1827,7 +2247,7 @@ impl Ui {
         match res {
             Ok(me) => {
                 self.me = me;
-        self.decor_heads();
+                self.decor_heads();
                 self.update_me();
                 self.toast("Аватарка обновлена");
             }
@@ -1893,15 +2313,26 @@ impl Ui {
 
     pub fn open_card(&mut self) {
         let Some(cur) = &self.cur else { return };
-        let (kind, title, peer, avatar) = (cur.kind, cur.title.clone(), cur.peer_id.clone(), cur.peer_avatar.clone());
-        let subtitle = self.st(|s| s.get_cur_subtitle().to_string()).unwrap_or_default();
+        let (kind, title, peer, avatar) = (
+            cur.kind,
+            cur.title.clone(),
+            cur.peer_id.clone(),
+            cur.peer_avatar.clone(),
+        );
+        let subtitle = self
+            .st(|s| s.get_cur_subtitle().to_string())
+            .unwrap_or_default();
         let online = self.st(|s| s.get_cur_online()).unwrap_or(false);
         let (c1, c2) = match kind {
             1 => (rgb(0x6FB2FF), rgb(0x2F6FD0)),
             3 => (rgb(0x5B8DEF), rgb(0x6A5BE2)),
             _ => pair(&title),
         };
-        self.card_url = if parse::is_default_avatar(&avatar) { String::new() } else { avatar.clone() };
+        self.card_url = if parse::is_default_avatar(&avatar) {
+            String::new()
+        } else {
+            avatar.clone()
+        };
         let av = self.img_opt(&self.card_url.clone(), BIG_AV);
         let dark_now = self.dark();
         self.st(|s| {
@@ -1923,13 +2354,21 @@ impl Ui {
             s.set_card_loading(kind == 0 && !peer.is_empty());
             s.set_card_open(true);
         });
-        self.ext.card_uid = if kind == 0 { peer.clone() } else { String::new() };
+        self.ext.card_uid = if kind == 0 {
+            peer.clone()
+        } else {
+            String::new()
+        };
         self.decor_heads();
         self.st(|s| s.set_card_desc("".into()));
         if kind == 0 && !peer.is_empty() {
             self.load_desc(peer.clone());
             self.pf_gen += 1;
-            self.send(Cmd::LoadProfile { uid: peer, gen: self.pf_gen, card: true });
+            self.send(Cmd::LoadProfile {
+                uid: peer,
+                gen: self.pf_gen,
+                card: true,
+            });
         }
     }
 
@@ -1961,14 +2400,21 @@ impl Ui {
             s.set_pf_banner_ar(0.0);
         });
         self.load_desc(uid.clone());
-        self.send(Cmd::LoadProfile { uid, gen: self.pf_gen, card: false });
+        self.send(Cmd::LoadProfile {
+            uid,
+            gen: self.pf_gen,
+            card: false,
+        });
     }
 
     pub fn profile_loaded(&mut self, gen: u64, card: bool, res: Result<parse::Profile, String>) {
         if card {
             self.st(|s| s.set_card_loading(false));
             if let Ok(p) = res {
-                if !p.avatar.is_empty() && self.card_url.is_empty() && !parse::is_default_avatar(&p.avatar) {
+                if !p.avatar.is_empty()
+                    && self.card_url.is_empty()
+                    && !parse::is_default_avatar(&p.avatar)
+                {
                     self.card_url = p.avatar.clone();
                     if let Some(i) = self.img_opt(&p.avatar, BIG_AV) {
                         self.st(|s| {
@@ -1979,8 +2425,16 @@ impl Ui {
                 }
                 self.st(|s| {
                     s.set_card_reg(p.reg_date.clone().into());
-                    s.set_card_rating(if p.rating.is_empty() { "Нет оценок".into() } else { format!("{} из 5", p.rating).into() });
-                    s.set_card_reviews(if p.reviews_count.is_empty() { "рейтинг".into() } else { p.reviews_count.to_lowercase().into() });
+                    s.set_card_rating(if p.rating.is_empty() {
+                        "Нет оценок".into()
+                    } else {
+                        format!("{} из 5", p.rating).into()
+                    });
+                    s.set_card_reviews(if p.reviews_count.is_empty() {
+                        "рейтинг".into()
+                    } else {
+                        p.reviews_count.to_lowercase().into()
+                    });
                     if !p.status.is_empty() {
                         s.set_card_status(p.status.to_lowercase().into());
                         s.set_card_online(p.online);
@@ -2002,14 +2456,28 @@ impl Ui {
             Ok(p) => {
                 let mut offers = Vec::new();
                 for g in &p.groups {
-                    offers.push(OfferRow { header: true, title: g.name.clone().into(), ..Default::default() });
+                    offers.push(OfferRow {
+                        header: true,
+                        title: g.name.clone().into(),
+                        ..Default::default()
+                    });
                     for o in &g.offers {
-                        offers.push(OfferRow { header: false, title: o.title.clone().into(), price: o.price.clone().into(), server: o.server.clone().into(), url: o.url.clone().into() });
+                        offers.push(OfferRow {
+                            header: false,
+                            title: o.title.clone().into(),
+                            price: o.price.clone().into(),
+                            server: o.server.clone().into(),
+                            url: o.url.clone().into(),
+                        });
                     }
                 }
                 let reviews: Vec<ReviewRow> = p.reviews.iter().map(review_row).collect();
                 let av = self.img_opt(&p.avatar, BIG_AV);
-                let count_num: String = p.reviews_count.chars().filter(|c| c.is_ascii_digit()).collect();
+                let count_num: String = p
+                    .reviews_count
+                    .chars()
+                    .filter(|c| c.is_ascii_digit())
+                    .collect();
                 let is_me = p.user_id == self.me.id;
                 let (c1, c2) = pair(&p.name);
                 let dark_now = self.dark();
@@ -2048,7 +2516,11 @@ impl Ui {
         }
         let (uid, cont) = (p.user_id.clone(), p.cont.clone());
         self.st(|s| s.set_pf_more_loading(true));
-        self.send(Cmd::MoreReviews { uid, cont, gen: self.pf_gen });
+        self.send(Cmd::MoreReviews {
+            uid,
+            cont,
+            gen: self.pf_gen,
+        });
     }
 
     pub fn reviews_loaded(&mut self, gen: u64, res: Result<(Vec<parse::Review>, String), String>) {
@@ -2069,15 +2541,24 @@ impl Ui {
     }
 
     pub fn pf_write(&mut self) {
-        let Some(p) = self.profile.clone() else { return };
+        let Some(p) = self.profile.clone() else {
+            return;
+        };
         let node = if !p.chat_node.is_empty() {
             p.chat_node.clone()
         } else {
-            let (a, b) = (p.user_id.parse::<u64>().unwrap_or(0), self.me.id.parse::<u64>().unwrap_or(0));
+            let (a, b) = (
+                p.user_id.parse::<u64>().unwrap_or(0),
+                self.me.id.parse::<u64>().unwrap_or(0),
+            );
             format!("users-{}-{}", a.min(b), a.max(b))
         };
         // если чат уже есть в списке, открываем его по обычному id
-        let existing = self.chats.iter().find(|c| c.name == p.name).map(|c| c.id.clone());
+        let existing = self
+            .chats
+            .iter()
+            .find(|c| c.name == p.name)
+            .map(|c| c.id.clone());
         self.open_chat_named(existing.unwrap_or(node), 0, p.name.clone());
     }
 
@@ -2097,7 +2578,10 @@ impl Ui {
             s.set_od_dialog(0);
             s.set_od_busy(false);
         });
-        self.send(Cmd::LoadOrder { id, gen: self.od_gen });
+        self.send(Cmd::LoadOrder {
+            id,
+            gen: self.od_gen,
+        });
     }
 
     pub fn order_loaded(&mut self, gen: u64, res: Result<parse::Order, String>) {
@@ -2120,23 +2604,42 @@ impl Ui {
                         .ext
                         .trades
                         .iter()
-                        .find(|t| (t.id == o.id || (!o.peer_id.is_empty() && t.peer_id == o.peer_id)) && !t.peer_avatar.is_empty() && !parse::is_default_avatar(&t.peer_avatar))
+                        .find(|t| {
+                            (t.id == o.id || (!o.peer_id.is_empty() && t.peer_id == o.peer_id))
+                                && !t.peer_avatar.is_empty()
+                                && !parse::is_default_avatar(&t.peer_avatar)
+                        })
                         .map(|t| t.peer_avatar.clone())
                         .or_else(|| {
                             self.chats
                                 .iter()
-                                .find(|c| !o.peer_name.is_empty() && c.name == o.peer_name && !c.avatar.is_empty() && !parse::is_default_avatar(&c.avatar))
+                                .find(|c| {
+                                    !o.peer_name.is_empty()
+                                        && c.name == o.peer_name
+                                        && !c.avatar.is_empty()
+                                        && !parse::is_default_avatar(&c.avatar)
+                                })
                                 .map(|c| c.avatar.clone())
                         });
                     match known {
                         Some(u) => o.peer_avatar = u,
-                        None if !o.peer_id.is_empty() => self.send(Cmd::OrderAvatar { uid: o.peer_id.clone(), gen }),
+                        None if !o.peer_id.is_empty() => self.send(Cmd::OrderAvatar {
+                            uid: o.peer_id.clone(),
+                            gen,
+                        }),
                         None => {}
                     }
                 }
                 self.order = Some(o.clone());
                 let av = self.img_opt(&o.peer_avatar, AV);
-                let params: Vec<KV> = o.params.iter().map(|(k, v)| KV { k: k.clone().into(), v: v.clone().into() }).collect();
+                let params: Vec<KV> = o
+                    .params
+                    .iter()
+                    .map(|(k, v)| KV {
+                        k: k.clone().into(),
+                        v: v.clone().into(),
+                    })
+                    .collect();
                 self.st(|s| {
                     s.set_od_loading(false);
                     s.set_od_busy(false);
@@ -2160,7 +2663,9 @@ impl Ui {
                     s.set_od_rating(o.review_rating);
                     s.set_od_review(parse::display_text(&o.review_text).into());
                     s.set_od_reply(parse::display_text(&o.review_reply).into());
-                    s.set_od_reply_mine(o.reply_mine || (!o.is_buyer && !o.review_reply.is_empty()));
+                    s.set_od_reply_mine(
+                        o.reply_mine || (!o.is_buyer && !o.review_reply.is_empty()),
+                    );
                 });
                 self.order = Some(o);
             }
@@ -2173,14 +2678,23 @@ impl Ui {
             let node = if !o.chat_node.is_empty() {
                 o.chat_node.clone()
             } else {
-                let (a, b) = (o.peer_id.parse::<u64>().unwrap_or(0), self.me.id.parse::<u64>().unwrap_or(0));
+                let (a, b) = (
+                    o.peer_id.parse::<u64>().unwrap_or(0),
+                    self.me.id.parse::<u64>().unwrap_or(0),
+                );
                 format!("users-{}-{}", a.min(b), a.max(b))
             };
             self.open_chat_named(node, 0, o.peer_name.clone());
             return;
         }
         self.st(|s| s.set_od_busy(true));
-        self.send(Cmd::OrderAction { id: o.id.clone(), action, text, rating, gen: self.od_gen });
+        self.send(Cmd::OrderAction {
+            id: o.id.clone(),
+            action,
+            text,
+            rating,
+            gen: self.od_gen,
+        });
     }
 
     // ------------------------------------------------------------ браузер
@@ -2195,7 +2709,12 @@ impl Ui {
             return;
         }
         // уже открыта такая вкладка: просто показываем её
-        if let Some(t) = self.ext.tabs.iter().find(|t| t.url.trim_end_matches('/') == url.trim_end_matches('/')) {
+        if let Some(t) = self
+            .ext
+            .tabs
+            .iter()
+            .find(|t| t.url.trim_end_matches('/') == url.trim_end_matches('/'))
+        {
             let id = t.id;
             self.tab_activate(id);
             self.st(|s| {
@@ -2207,7 +2726,12 @@ impl Ui {
         let cookies = {
             let c = self.cfg.lock().unwrap();
             let mut v = vec![("golden_key".to_string(), c.golden_key.clone())];
-            v.extend(c.cookies.iter().filter(|(k, _)| *k != "golden_key").map(|(k, v)| (k.clone(), v.clone())));
+            v.extend(
+                c.cookies
+                    .iter()
+                    .filter(|(k, _)| *k != "golden_key")
+                    .map(|(k, v)| (k.clone(), v.clone())),
+            );
             v
         };
         let Some(app) = self.app() else { return };
@@ -2220,7 +2744,12 @@ impl Ui {
                     let old = self.ext.tabs.remove(0);
                     crate::browser::close_tab(old.id);
                 }
-                self.ext.tabs.push(Tab { id, title: String::new(), url: url.clone(), loading: true });
+                self.ext.tabs.push(Tab {
+                    id,
+                    title: String::new(),
+                    url: url.clone(),
+                    loading: true,
+                });
                 self.ext.tab_active = id;
                 self.st(|s| {
                     s.set_mini_open(true);
@@ -2239,7 +2768,13 @@ impl Ui {
 
     fn rebuild_tabs(&mut self) {
         let active = self.ext.tab_active;
-        let idx = self.ext.tabs.iter().position(|t| t.id == active).map(|i| i as i32).unwrap_or(-1);
+        let idx = self
+            .ext
+            .tabs
+            .iter()
+            .position(|t| t.id == active)
+            .map(|i| i as i32)
+            .unwrap_or(-1);
         let rows: Vec<BrowserTab> = self
             .ext
             .tabs
@@ -2251,7 +2786,13 @@ impl Ui {
                 loading: t.loading,
             })
             .collect();
-        let cur_url = self.ext.tabs.iter().find(|t| t.id == active).map(|t| t.url.clone()).unwrap_or_default();
+        let cur_url = self
+            .ext
+            .tabs
+            .iter()
+            .find(|t| t.id == active)
+            .map(|t| t.url.clone())
+            .unwrap_or_default();
         self.st(|s| {
             s.set_tabs(model(rows));
             s.set_tab_active(idx);
@@ -2358,7 +2899,12 @@ impl Ui {
             return;
         }
         // крестик в мини-окне закрывает текущую вкладку
-        if let Some(i) = self.ext.tabs.iter().position(|t| t.id == self.ext.tab_active) {
+        if let Some(i) = self
+            .ext
+            .tabs
+            .iter()
+            .position(|t| t.id == self.ext.tab_active)
+        {
             self.tab_close(i as i32);
         }
     }
@@ -2366,10 +2912,9 @@ impl Ui {
     pub fn login_browser(&mut self) {
         let Some(app) = self.app() else { return };
         if !crate::browser::available() {
-            crate::sys::open_external("https://funpay.com/account/login");
             self.st(|s| {
                 s.set_login_page(2);
-                s.set_login_error("Войдите на сайте, затем скопируйте golden_key сюда".into());
+                s.set_login_error("На Linux вход доступен по Golden Key. Войдите на FunPay в своём браузере и вставьте ключ сюда.".into());
             });
             return;
         }
@@ -2417,7 +2962,9 @@ impl Ui {
             self.login_poll += 1;
             if let Some(at) = self.ext.login_reload_at {
                 let waited = self.login_poll.wrapping_sub(at);
-                let gone = !crate::browser::funpay_cookies().iter().any(|(k, _)| k == "golden_key");
+                let gone = !crate::browser::funpay_cookies()
+                    .iter()
+                    .any(|(k, _)| k == "golden_key");
                 if gone || waited >= 30 {
                     // не дольше ~5 секунд: дальше открываем вход как есть, без новых попыток
                     self.ext.login_reload_at = None;
@@ -2430,13 +2977,24 @@ impl Ui {
             }
             // Ключ в куках ещё не значит, что вход завершён: при входе с кодом FunPay может выдать его раньше.
             // Поэтому окно не закрываем, а тихо проверяем ключ. Закроется само, когда FunPay его примет.
-            if self.login_poll % 6 == 0 && !st.get_browser_loading() && !self.ext.login_checking && !st.get_login_busy() {
+            if self.login_poll % 6 == 0
+                && !st.get_browser_loading()
+                && !self.ext.login_checking
+                && !st.get_login_busy()
+            {
                 if crate::browser::user_agent().is_empty() {
                     crate::browser::request_ua();
                 }
                 let cookies = crate::browser::funpay_cookies();
-                let gk = cookies.iter().find(|(k, _)| k == "golden_key").map(|(_, v)| v.clone()).unwrap_or_default();
-                if !gk.is_empty() && !self.ext.login_tried.contains(&gk) && !self.ext.login_rejected.contains(&gk) {
+                let gk = cookies
+                    .iter()
+                    .find(|(k, _)| k == "golden_key")
+                    .map(|(_, v)| v.clone())
+                    .unwrap_or_default();
+                if !gk.is_empty()
+                    && !self.ext.login_tried.contains(&gk)
+                    && !self.ext.login_rejected.contains(&gk)
+                {
                     // При добавлении аккаунта в браузере могла остаться сессия уже добавленного:
                     // если браузер только что запустился, старые куки не успевают стереться до загрузки
                     // страницы входа, и FunPay сразу пускает в текущий аккаунт. Такой ключ не принимаем,
@@ -2454,12 +3012,19 @@ impl Ui {
                         if first {
                             self.restart_login_page();
                         }
-                        self.st(|s| s.set_login_error("Это уже добавленный аккаунт. Войдите в другой".into()));
+                        self.st(|s| {
+                            s.set_login_error(
+                                "Это уже добавленный аккаунт. Войдите в другой".into(),
+                            )
+                        });
                         return;
                     }
                     self.ext.login_tried.push(gk);
                     self.ext.login_checking = true;
-                    self.send(Cmd::LoginCookies { cookies, ua: crate::browser::user_agent() });
+                    self.send(Cmd::LoginCookies {
+                        cookies,
+                        ua: crate::browser::user_agent(),
+                    });
                 }
             }
         }
@@ -2515,23 +3080,44 @@ impl Ui {
     }
 
     fn rebuild_stickers(&mut self) {
-        let Some(store) = self.stickers.clone() else { return };
-        let mut packs = vec![PackRow { id: "recent".into(), title: "Недавние".into(), recent: true, ..Default::default() }];
+        let Some(store) = self.stickers.clone() else {
+            return;
+        };
+        let mut packs = vec![PackRow {
+            id: "recent".into(),
+            title: "Недавние".into(),
+            recent: true,
+            ..Default::default()
+        }];
         for p in &store.packs {
             let icon = self.img_opt(&store.thumb(p, &p.icon), STK);
-            packs.push(PackRow { id: p.id.clone().into(), title: p.title.clone().into(), has_icon: icon.is_some(), icon: icon.unwrap_or_default(), recent: false });
+            packs.push(PackRow {
+                id: p.id.clone().into(),
+                title: p.title.clone().into(),
+                has_icon: icon.is_some(),
+                icon: icon.unwrap_or_default(),
+                recent: false,
+            });
         }
         let sel = self.st(|s| s.get_sticker_pack()).unwrap_or(0).max(0) as usize;
         let keys: Vec<String> = if sel == 0 {
             self.cfg.lock().unwrap().recent_stickers.clone()
         } else {
-            store.packs.get(sel - 1).map(|p| p.files.iter().map(|f| format!("{}/{}", p.id, f)).collect()).unwrap_or_default()
+            store
+                .packs
+                .get(sel - 1)
+                .map(|p| p.files.iter().map(|f| format!("{}/{}", p.id, f)).collect())
+                .unwrap_or_default()
         };
         let mut cells = Vec::new();
         for k in keys {
             if let Some((p, f)) = store.find(&k) {
                 let im = self.img_opt(&store.thumb(p, &f), STK);
-                cells.push(StickerCell { key: k.clone().into(), has: im.is_some(), img: im.unwrap_or_default() });
+                cells.push(StickerCell {
+                    key: k.clone().into(),
+                    has: im.is_some(),
+                    img: im.unwrap_or_default(),
+                });
             }
         }
         self.st(|s| {
@@ -2547,8 +3133,12 @@ impl Ui {
     }
 
     pub fn sticker_send(&mut self, key: String) {
-        let Some(store) = self.stickers.clone() else { return };
-        let Some((p, f)) = store.find(&key) else { return };
+        let Some(store) = self.stickers.clone() else {
+            return;
+        };
+        let Some((p, f)) = store.find(&key) else {
+            return;
+        };
         let url = store.full(p, &f);
         {
             let mut c = self.cfg.lock().unwrap();
@@ -2577,7 +3167,11 @@ fn review_row(r: &parse::Review) -> ReviewRow {
 }
 
 /// Обновляет модель минимально: совпадающий префикс по ключу правим на месте, хвост дописываем.
-pub fn sync_model<T: Clone + PartialEq + 'static>(model: &Rc<VecModel<T>>, rows: Vec<T>, same: impl Fn(&T, &T) -> bool) {
+pub fn sync_model<T: Clone + PartialEq + 'static>(
+    model: &Rc<VecModel<T>>,
+    rows: Vec<T>,
+    same: impl Fn(&T, &T) -> bool,
+) {
     let old = model.row_count();
     let common = old.min(rows.len());
     let mut prefix_ok = true;
@@ -2649,20 +3243,40 @@ impl Ui {
             s.set_txns(model(vec![]));
         });
         let state = if tab == 2 { String::new() } else { state };
-        self.send(Cmd::LoadTrade { tab, state, cont: String::new(), gen: self.ext.deals_gen });
+        self.send(Cmd::LoadTrade {
+            tab,
+            state,
+            cont: String::new(),
+            gen: self.ext.deals_gen,
+        });
     }
 
     pub fn deals_more(&mut self) {
-        if self.ext.deals_next.is_empty() || self.st(|s| s.get_deals_more_loading()).unwrap_or(true) {
+        if self.ext.deals_next.is_empty() || self.st(|s| s.get_deals_more_loading()).unwrap_or(true)
+        {
             return;
         }
         self.st(|s| s.set_deals_more_loading(true));
         let tab = self.ext.deals_tab;
-        let state = if tab == 2 { String::new() } else { self.ext.deals_state.clone() };
-        self.send(Cmd::LoadTrade { tab, state, cont: self.ext.deals_next.clone(), gen: self.ext.deals_gen });
+        let state = if tab == 2 {
+            String::new()
+        } else {
+            self.ext.deals_state.clone()
+        };
+        self.send(Cmd::LoadTrade {
+            tab,
+            state,
+            cont: self.ext.deals_next.clone(),
+            gen: self.ext.deals_gen,
+        });
     }
 
-    pub fn trade_loaded(&mut self, gen: u64, append: bool, res: Result<(Vec<crate::money::TradeItem>, String), String>) {
+    pub fn trade_loaded(
+        &mut self,
+        gen: u64,
+        append: bool,
+        res: Result<(Vec<crate::money::TradeItem>, String), String>,
+    ) {
         if gen != self.ext.deals_gen {
             return;
         }
@@ -2693,7 +3307,12 @@ impl Ui {
         }
     }
 
-    pub fn txns_loaded(&mut self, gen: u64, append: bool, res: Result<(Vec<crate::money::Txn>, String), String>) {
+    pub fn txns_loaded(
+        &mut self,
+        gen: u64,
+        append: bool,
+        res: Result<(Vec<crate::money::Txn>, String), String>,
+    ) {
         if gen != self.ext.deals_gen {
             return;
         }
@@ -2748,7 +3367,10 @@ impl Ui {
                 .collect();
             let mut frozen = self.ext.frozen.clone();
             if frozen.is_empty() {
-                frozen = crate::money::frozen_text(&crate::money::frozen_from_txns(&self.ext.txns, crate::fp::now_msk()));
+                frozen = crate::money::frozen_text(&crate::money::frozen_from_txns(
+                    &self.ext.txns,
+                    crate::fp::now_msk(),
+                ));
             }
             self.st(|s| {
                 s.set_txns(model(rows));
@@ -2761,7 +3383,11 @@ impl Ui {
         let mut rows = Vec::with_capacity(list.len());
         for t in &list {
             let (c1, c2) = pair(if t.peer.is_empty() { &t.id } else { &t.peer });
-            let av = if t.peer_avatar.is_empty() { None } else { self.img_opt(&t.peer_avatar, AV) };
+            let av = if t.peer_avatar.is_empty() {
+                None
+            } else {
+                self.img_opt(&t.peer_avatar, AV)
+            };
             rows.push(TradeRow {
                 id: t.id.clone().into(),
                 state: match t.state {
@@ -2791,7 +3417,13 @@ impl Ui {
 
     /// Пришла аватарка: если она из списка сделок, обновляем его.
     fn deals_image(&mut self, key: &str) {
-        if self.ext.deals_tab != 2 && self.ext.trades.iter().any(|t| !t.peer_avatar.is_empty() && imgcache::key(AV, &t.peer_avatar) == key) {
+        if self.ext.deals_tab != 2
+            && self
+                .ext
+                .trades
+                .iter()
+                .any(|t| !t.peer_avatar.is_empty() && imgcache::key(AV, &t.peer_avatar) == key)
+        {
             self.rebuild_deals();
         }
     }
@@ -2820,11 +3452,17 @@ impl Ui {
     }
 
     pub fn desc_loaded(&mut self, uid: String, d: crate::desc::Desc) {
-        self.ext.descs.insert(uid.clone(), (std::time::Instant::now(), d.clone()));
+        self.ext
+            .descs
+            .insert(uid.clone(), (std::time::Instant::now(), d.clone()));
         let pf = self.st(|s| s.get_pf_id().to_string()).unwrap_or_default();
         if pf == uid {
             self.ext.banner_url = d.banner.clone();
-            let banner = if d.banner.is_empty() { None } else { self.img_opt(&d.banner, THUMB) };
+            let banner = if d.banner.is_empty() {
+                None
+            } else {
+                self.img_opt(&d.banner, THUMB)
+            };
             self.st(|s| {
                 s.set_pf_desc(d.text.clone().into());
                 s.set_pf_has_banner(banner.is_some());
@@ -2878,8 +3516,22 @@ impl Ui {
         match res {
             Ok(text) => {
                 let uid = self.me.id.clone();
-                let banner = self.ext.descs.get(&uid).map(|x| x.1.banner.clone()).unwrap_or_default();
-                self.ext.descs.insert(uid, (std::time::Instant::now(), crate::desc::Desc { text: text.clone(), banner }));
+                let banner = self
+                    .ext
+                    .descs
+                    .get(&uid)
+                    .map(|x| x.1.banner.clone())
+                    .unwrap_or_default();
+                self.ext.descs.insert(
+                    uid,
+                    (
+                        std::time::Instant::now(),
+                        crate::desc::Desc {
+                            text: text.clone(),
+                            banner,
+                        },
+                    ),
+                );
                 self.st(|s| {
                     s.set_desc_open(false);
                     if s.get_pf_is_me() {
@@ -2957,7 +3609,10 @@ impl Ui {
     pub fn import_theme(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .set_title("Файл темы")
-            .add_filter("Темы", &["fptheme", "tdesktop-theme", "tdesktop-palette", "attheme"])
+            .add_filter(
+                "Темы",
+                &["fptheme", "tdesktop-theme", "tdesktop-palette", "attheme"],
+            )
             .add_filter("Все файлы", &["*"])
             .pick_file()
         else {
@@ -2993,16 +3648,34 @@ fn tab_title_text(t: &Tab) -> String {
     if !title.is_empty() {
         return title.to_string();
     }
-    let u = t.url.trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/');
-    if u.is_empty() { "Загрузка…".into() } else { u.to_string() }
+    let u = t
+        .url
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_end_matches('/');
+    if u.is_empty() {
+        "Загрузка…".into()
+    } else {
+        u.to_string()
+    }
 }
 
 impl Ui {
     /// Вкладки для демо-скриншотов (на Linux нет WebView2).
     pub fn demo_tabs(&mut self, collapsed: bool) {
         self.ext.tabs = vec![
-            Tab { id: 1, title: "User Kr1smo / FunPay".into(), url: "https://funpay.com/users/7610778/".into(), loading: false },
-            Tab { id: 2, title: "Steam-ключ Hollow Knight / FunPay".into(), url: "https://funpay.com/lots/offer?id=1".into(), loading: true },
+            Tab {
+                id: 1,
+                title: "User Kr1smo / FunPay".into(),
+                url: "https://funpay.com/users/7610778/".into(),
+                loading: false,
+            },
+            Tab {
+                id: 2,
+                title: "Steam-ключ Hollow Knight / FunPay".into(),
+                url: "https://funpay.com/lots/offer?id=1".into(),
+                loading: true,
+            },
         ];
         self.ext.tab_next = 2;
         self.ext.tab_active = 1;
@@ -3027,8 +3700,19 @@ impl Ui {
         if c.golden_key.is_empty() {
             return;
         }
-        let cookies = if c.cookies_for == c.golden_key || c.cookies_for.is_empty() { c.cookies.clone() } else { Default::default() };
-        let mut acc = crate::config::SavedAccount { id: me.id.clone(), name: me.name.clone(), avatar: me.avatar.clone(), golden_key: c.golden_key.clone(), cookies, ..Default::default() };
+        let cookies = if c.cookies_for == c.golden_key || c.cookies_for.is_empty() {
+            c.cookies.clone()
+        } else {
+            Default::default()
+        };
+        let mut acc = crate::config::SavedAccount {
+            id: me.id.clone(),
+            name: me.name.clone(),
+            avatar: me.avatar.clone(),
+            golden_key: c.golden_key.clone(),
+            cookies,
+            ..Default::default()
+        };
         match c.accounts.iter_mut().find(|a| a.id == me.id) {
             Some(a) => {
                 acc.proxy = std::mem::take(&mut a.proxy);
@@ -3045,7 +3729,11 @@ impl Ui {
         let my = self.me.id.clone();
         let mut rows = Vec::new();
         for a in &list {
-            let av = if a.avatar.is_empty() { None } else { self.img_opt(&a.avatar, AV) };
+            let av = if a.avatar.is_empty() {
+                None
+            } else {
+                self.img_opt(&a.avatar, AV)
+            };
             let (c1, c2) = pair(&a.name);
             let _ = (c1, c2);
             rows.push(AccountRow {
@@ -3062,7 +3750,13 @@ impl Ui {
     }
 
     fn accounts_image(&mut self, key: &str) {
-        let hit = self.cfg.lock().unwrap().accounts.iter().any(|a| !a.avatar.is_empty() && imgcache::key(AV, &a.avatar) == key);
+        let hit = self
+            .cfg
+            .lock()
+            .unwrap()
+            .accounts
+            .iter()
+            .any(|a| !a.avatar.is_empty() && imgcache::key(AV, &a.avatar) == key);
         if hit {
             self.rebuild_accounts();
         }
@@ -3100,7 +3794,17 @@ impl Ui {
             return;
         }
         self.snapshot_account();
-        let Some(acc) = self.cfg.lock().unwrap().accounts.iter().find(|a| a.id == id).cloned() else { return };
+        let Some(acc) = self
+            .cfg
+            .lock()
+            .unwrap()
+            .accounts
+            .iter()
+            .find(|a| a.id == id)
+            .cloned()
+        else {
+            return;
+        };
         {
             let mut c = self.cfg.lock().unwrap();
             c.golden_key = acc.golden_key.clone();
@@ -3109,11 +3813,19 @@ impl Ui {
             c.save();
         }
         self.reset_account_view();
-        self.me = Me { id: acc.id.clone(), name: acc.name.clone(), avatar: acc.avatar.clone(), balance: String::new() };
+        self.me = Me {
+            id: acc.id.clone(),
+            name: acc.name.clone(),
+            avatar: acc.avatar.clone(),
+            balance: String::new(),
+        };
         self.update_me();
         self.rebuild_accounts();
         self.toast(&format!("Аккаунт {}", acc.name));
-        self.send(Cmd::UseAccount { gk: acc.golden_key, cookies: acc.cookies });
+        self.send(Cmd::UseAccount {
+            gk: acc.golden_key,
+            cookies: acc.cookies,
+        });
     }
 
     pub fn add_account(&mut self) {
@@ -3141,7 +3853,14 @@ impl Ui {
         });
         crate::browser::close_tab(0);
         let prev = self.ext.add_prev.clone();
-        let acc = self.cfg.lock().unwrap().accounts.iter().find(|a| a.id == prev).cloned();
+        let acc = self
+            .cfg
+            .lock()
+            .unwrap()
+            .accounts
+            .iter()
+            .find(|a| a.id == prev)
+            .cloned();
         if !self.ext.add_tried {
             self.st(|s| s.set_logged_in(true));
             return;
@@ -3156,7 +3875,10 @@ impl Ui {
                 c.save();
             }
             self.me = Me::default();
-            self.send(Cmd::UseAccount { gk: acc.golden_key, cookies: acc.cookies });
+            self.send(Cmd::UseAccount {
+                gk: acc.golden_key,
+                cookies: acc.cookies,
+            });
         }
     }
 

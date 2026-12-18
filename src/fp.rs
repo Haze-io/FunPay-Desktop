@@ -41,7 +41,13 @@ pub enum Body {
     None,
     Form(Vec<(String, String)>),
     Json(String),
-    File { field: String, name: String, mime: String, bytes: Vec<u8>, extra: Vec<(String, String)> },
+    File {
+        field: String,
+        name: String,
+        mime: String,
+        bytes: Vec<u8>,
+        extra: Vec<(String, String)>,
+    },
 }
 
 pub struct Resp {
@@ -112,12 +118,18 @@ static PAUSES: once_cell::sync::Lazy<std::sync::Mutex<std::collections::HashMap<
 /// Причина паузы, если она ещё идёт.
 pub fn paused(gk: &str) -> Option<String> {
     let m = PAUSES.lock().unwrap();
-    m.get(gk.trim()).filter(|p| Instant::now() < p.until).map(|p| p.reason.clone())
+    m.get(gk.trim())
+        .filter(|p| Instant::now() < p.until)
+        .map(|p| p.reason.clone())
 }
 
 fn set_pause(gk: &str, secs: u64, reason: &str) {
     let mut m = PAUSES.lock().unwrap();
-    let e = m.entry(gk.trim().to_string()).or_insert(Pause { until: Instant::now(), reason: String::new(), not_known: 0 });
+    let e = m.entry(gk.trim().to_string()).or_insert(Pause {
+        until: Instant::now(),
+        reason: String::new(),
+        not_known: 0,
+    });
     e.until = Instant::now() + Duration::from_secs(secs);
     e.reason = reason.to_string();
 }
@@ -158,9 +170,18 @@ fn fmt_balance(amount: &str, cur: &str) -> String {
     }
     let frac = cents % 100;
     if frac != 0 {
-        if frac % 10 == 0 { g.push_str(&format!(",{}", frac / 10)) } else { g.push_str(&format!(",{frac:02}")) }
+        if frac % 10 == 0 {
+            g.push_str(&format!(",{}", frac / 10))
+        } else {
+            g.push_str(&format!(",{frac:02}"))
+        }
     }
-    let sign = match cur { "RUB" => "₽", "USD" => "$", "EUR" => "€", x => x };
+    let sign = match cur {
+        "RUB" => "₽",
+        "USD" => "$",
+        "EUR" => "€",
+        x => x,
+    };
     format!("{}{g} {sign}", if v < 0.0 { "-" } else { "" })
 }
 
@@ -187,16 +208,24 @@ pub fn set_ua(ua: &str) {
 
 pub fn ua() -> String {
     let o = UA_OVERRIDE.read().unwrap();
-    if o.is_empty() { UA.to_string() } else { o.clone() }
+    if o.is_empty() {
+        UA.to_string()
+    } else {
+        o.clone()
+    }
 }
 
 /// Чистим то, что вставили в поле ключа: кавычки, "golden_key=", пробелы, кусок строки кук.
 pub fn clean_key(raw: &str) -> String {
-    static RE: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| regex::Regex::new(r"golden_key\x22?\s*[=:]\s*\x22?([A-Za-z0-9]+)").unwrap());
+    static RE: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| {
+        regex::Regex::new(r"golden_key\x22?\s*[=:]\s*\x22?([A-Za-z0-9]+)").unwrap()
+    });
     if let Some(c) = RE.captures(raw) {
         return c[1].to_string();
     }
-    raw.trim().trim_matches(|c: char| c == '"' || c == '\'' || c == ';' || c.is_whitespace()).to_string()
+    raw.trim()
+        .trim_matches(|c: char| c == '"' || c == '\'' || c == ';' || c.is_whitespace())
+        .to_string()
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -211,19 +240,33 @@ pub struct RaiseResult {
     pub msg: String,
 }
 
-static RE_VALUE_ID: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| regex::Regex::new(r#"value="(\d+)""#).unwrap());
-static RE_INPUT_TAG: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| regex::Regex::new(r#"<input\b[^>]*>"#).unwrap());
-static RE_RAISE_BOX: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| regex::Regex::new(r#"<[^>]*class="[^"]*raise-box[^"]*"[^>]*>"#).unwrap());
-static RE_DATA_GAME: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| regex::Regex::new(r#"data-game="(\d+)""#).unwrap());
-static RE_DATA_NODE: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| regex::Regex::new(r#"data-node="(\d+)""#).unwrap());
+static RE_VALUE_ID: once_cell::sync::Lazy<regex::Regex> =
+    once_cell::sync::Lazy::new(|| regex::Regex::new(r#"value="(\d+)""#).unwrap());
+static RE_INPUT_TAG: once_cell::sync::Lazy<regex::Regex> =
+    once_cell::sync::Lazy::new(|| regex::Regex::new(r#"<input\b[^>]*>"#).unwrap());
+static RE_RAISE_BOX: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| {
+    regex::Regex::new(r#"<[^>]*class="[^"]*raise-box[^"]*"[^>]*>"#).unwrap()
+});
+static RE_DATA_GAME: once_cell::sync::Lazy<regex::Regex> =
+    once_cell::sync::Lazy::new(|| regex::Regex::new(r#"data-game="(\d+)""#).unwrap());
+static RE_DATA_NODE: once_cell::sync::Lazy<regex::Regex> =
+    once_cell::sync::Lazy::new(|| regex::Regex::new(r#"data-node="(\d+)""#).unwrap());
 
 fn json_err(v: &serde_json::Value) -> bool {
-    v.get("error").map(|e| e.as_bool().unwrap_or(false) || e.as_i64().unwrap_or(0) != 0).unwrap_or(false)
+    v.get("error")
+        .map(|e| e.as_bool().unwrap_or(false) || e.as_i64().unwrap_or(0) != 0)
+        .unwrap_or(false)
 }
 
 pub fn is_funpay_url(u: &str) -> bool {
-    let Some(rest) = u.strip_prefix("https://").or_else(|| u.strip_prefix("http://")) else { return false };
-    let host = rest.split(['/', '?', '#']).next().unwrap_or("").to_ascii_lowercase();
+    let Some(rest) = u.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
     let host = host.split('@').last().unwrap_or("");
     let host = host.split(':').next().unwrap_or("");
     host == "funpay.com" || host.ends_with(".funpay.com")
@@ -231,13 +274,20 @@ pub fn is_funpay_url(u: &str) -> bool {
 
 fn is_wait_message(msg: &str) -> bool {
     let l = msg.to_lowercase();
-    ["подождите", "please wait", "зачекайте", "почекайте"].iter().any(|w| l.contains(w))
+    ["подождите", "please wait", "зачекайте", "почекайте"]
+        .iter()
+        .any(|w| l.contains(w))
 }
 
 /// "Подождите 15 минут." → секунды, как в Cardinal: минуты на одну меньше, часы на полчаса меньше.
 pub fn parse_wait_seconds(msg: &str) -> i64 {
     let l = msg.to_lowercase();
-    let n: Option<i64> = msg.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().ok();
+    let n: Option<i64> = msg
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .collect::<String>()
+        .parse()
+        .ok();
     if l.contains("секунд") || l.contains("second") {
         n.unwrap_or(2)
     } else if l.contains("минут") || l.contains("хвилин") || l.contains("minute") {
@@ -256,16 +306,30 @@ fn fill_required(f: &mut crate::lots::Form, code: &str, force: &[String]) {
         let mut changed = false;
         let names: Vec<String> = f.fields.iter().map(|x| x.name.clone()).collect();
         for n in names {
-            let Some(x) = f.get(&n).cloned() else { continue };
+            let Some(x) = f.get(&n).cloned() else {
+                continue;
+            };
             if x.kind == "hidden" || x.kind == "checkbox" || !f.visible(&x) {
                 continue;
             }
-            let forced = force.iter().any(|k| *k == n || n.contains(&format!("[{k}]")));
+            let forced = force
+                .iter()
+                .any(|k| *k == n || n.contains(&format!("[{k}]")));
             if !x.value.trim().is_empty() && !forced {
                 continue;
             }
             let v = match x.kind.as_str() {
-                "select" => x.options.iter().map(|o| o.0.clone()).find(|v| !v.is_empty() && *v != x.value).or_else(|| x.options.iter().map(|o| o.0.clone()).find(|v| !v.is_empty())),
+                "select" => x
+                    .options
+                    .iter()
+                    .map(|o| o.0.clone())
+                    .find(|v| !v.is_empty() && *v != x.value)
+                    .or_else(|| {
+                        x.options
+                            .iter()
+                            .map(|o| o.0.clone())
+                            .find(|v| !v.is_empty())
+                    }),
                 "textarea" => Some(code.to_string()),
                 _ => Some("1".to_string()),
             };
@@ -294,7 +358,11 @@ pub fn http_client_follow(timeout: u64) -> Client {
 
 pub fn client_with(timeout: u64, follow: bool, proxy: Option<&str>) -> Result<Client, String> {
     let mut b = Client::builder()
-        .redirect(if follow { reqwest::redirect::Policy::limited(5) } else { reqwest::redirect::Policy::none() })
+        .redirect(if follow {
+            reqwest::redirect::Policy::limited(5)
+        } else {
+            reqwest::redirect::Policy::none()
+        })
         .timeout(Duration::from_secs(timeout))
         .connect_timeout(Duration::from_secs(12))
         .gzip(true)
@@ -354,7 +422,9 @@ impl Fp {
         if let Some((url, strict)) = self.proxy.clone() {
             match client_with(30, false, Some(&url)) {
                 Ok(c) => self.http = c,
-                Err(e) if strict => self.proxy_block = Some(format!("Прокси аккаунта не подходит: {e}")),
+                Err(e) if strict => {
+                    self.proxy_block = Some(format!("Прокси аккаунта не подходит: {e}"))
+                }
                 Err(e) => {
                     crate::log::write(&format!("прокси не подошёл, работаем напрямую: {e}"));
                     self.proxy = None;
@@ -368,7 +438,9 @@ impl Fp {
         if let Some(e) = &self.proxy_block {
             return Err(e.clone());
         }
-        let Some((url, strict)) = self.proxy.clone() else { return Ok(()) };
+        let Some((url, strict)) = self.proxy.clone() else {
+            return Ok(());
+        };
         if self.proxy_ok {
             return Ok(());
         }
@@ -378,7 +450,9 @@ impl Fp {
                 self.proxy_ok = true;
                 Ok(())
             }
-            Err(e) if strict => Err(format!("{e}. Аккаунт не запустится без прокси, пока он не заработает")),
+            Err(e) if strict => Err(format!(
+                "{e}. Аккаунт не запустится без прокси, пока он не заработает"
+            )),
             Err(e) => {
                 crate::log::write(&format!("прокси не отвечает ({e}), работаем напрямую"));
                 self.proxy = None;
@@ -419,14 +493,19 @@ impl Fp {
         for v in headers.get_all(SET_COOKIE) {
             let Ok(raw) = v.to_str() else { continue };
             let first = raw.split(';').next().unwrap_or("");
-            let Some((name, value)) = first.split_once('=') else { continue };
+            let Some((name, value)) = first.split_once('=') else {
+                continue;
+            };
             let name = name.trim();
             let value = value.trim();
             if name.is_empty() || name == "golden_key" {
                 continue;
             }
             let lower = raw.to_ascii_lowercase();
-            let expired = value.is_empty() || value == "deleted" || lower.contains("max-age=0") || lower.contains("expires=thu, 01-jan-1970");
+            let expired = value.is_empty()
+                || value == "deleted"
+                || lower.contains("max-age=0")
+                || lower.contains("expires=thu, 01-jan-1970");
             if expired {
                 if self.cookies.remove(name).is_some() {
                     self.cookies_dirty = true;
@@ -438,7 +517,14 @@ impl Fp {
         }
     }
 
-    fn once(&mut self, post: bool, url: &str, body: &Body, xhr: bool, no_session: bool) -> Result<Resp, String> {
+    fn once(
+        &mut self,
+        post: bool,
+        url: &str,
+        body: &Body,
+        xhr: bool,
+        no_session: bool,
+    ) -> Result<Resp, String> {
         if let Some(r) = paused(&self.gk) {
             return Err(r);
         }
@@ -446,7 +532,11 @@ impl Fp {
         let mut url = url.to_string();
         let mut post = post;
         for _ in 0..6 {
-            let mut rb = if post { self.http.post(&url) } else { self.http.get(&url) };
+            let mut rb = if post {
+                self.http.post(&url)
+            } else {
+                self.http.get(&url)
+            };
             rb = rb
                 .header("Cookie", self.cookie_header(no_session))
                 .header("FunPay-Client", CLIENT_HEADER)
@@ -462,8 +552,16 @@ impl Fp {
                 rb = match body {
                     Body::None => rb,
                     Body::Form(f) => rb.form(f),
-                    Body::Json(j) => rb.header("Content-Type", "application/json").body(j.clone()),
-                    Body::File { field, name, mime, bytes, extra } => {
+                    Body::Json(j) => rb
+                        .header("Content-Type", "application/json")
+                        .body(j.clone()),
+                    Body::File {
+                        field,
+                        name,
+                        mime,
+                        bytes,
+                        extra,
+                    } => {
                         let part = multipart::Part::bytes(bytes.clone())
                             .file_name(name.clone())
                             .mime_str(mime)
@@ -489,8 +587,20 @@ impl Fp {
             let status = resp.status().as_u16();
             if (300..400).contains(&status) {
                 if let Some(loc) = resp.headers().get(LOCATION).and_then(|l| l.to_str().ok()) {
-                    self.trace_line(if post { "POST" } else { "GET" }, &url, Some(status), "перенаправление");
-                    url = if loc.starts_with("http") { loc.to_string() } else { parse::abs_url(loc) };
+                    self.trace_line(
+                        if post { "POST" } else { "GET" },
+                        &url,
+                        Some(status),
+                        "перенаправление",
+                    );
+                    url = if loc.starts_with("http") {
+                        loc.to_string()
+                    } else {
+                        parse::abs_url(loc)
+                    };
+                    if !is_funpay_url(&url) {
+                        return Err("Перенаправление за пределы funpay.com заблокировано".into());
+                    }
                     post = false;
                     continue;
                 }
@@ -514,7 +624,11 @@ impl Fp {
             return;
         }
         let path = url.strip_prefix("https://funpay.com").unwrap_or(url);
-        let path = if path.len() > 90 { format!("{}…", path.chars().take(90).collect::<String>()) } else { path.to_string() };
+        let path = if path.len() > 90 {
+            format!("{}…", path.chars().take(90).collect::<String>())
+        } else {
+            path.to_string()
+        };
         let Some(code) = status else {
             crate::plugins::trace(&format!("FunPay {method} {path} → нет ответа: {body}"));
             return;
@@ -522,14 +636,23 @@ impl Fp {
         let t = body.trim_start();
         let what = if t.starts_with('{') || t.starts_with('[') {
             // json ответа коротко, без токенов
-            let mut v: serde_json::Value = serde_json::from_str(t).unwrap_or(serde_json::Value::Null);
+            let mut v: serde_json::Value =
+                serde_json::from_str(t).unwrap_or(serde_json::Value::Null);
             if let Some(o) = v.as_object_mut() {
                 for k in ["csrf_token", "csrf-token", "token"] {
                     o.remove(k);
                 }
             }
-            let j = if v.is_null() { t.to_string() } else { v.to_string() };
-            if j.chars().count() > 220 { format!("{}…", j.chars().take(220).collect::<String>()) } else { j }
+            let j = if v.is_null() {
+                t.to_string()
+            } else {
+                v.to_string()
+            };
+            if j.chars().count() > 220 {
+                format!("{}…", j.chars().take(220).collect::<String>())
+            } else {
+                j
+            }
         } else if body == "перенаправление" {
             body.to_string()
         } else if t.is_empty() {
@@ -541,13 +664,22 @@ impl Fp {
     }
 
     /// Запрос с повтором при 428 (нет golden_seal): обновляем печать и пробуем ещё раз.
-    pub fn request(&mut self, post: bool, url: &str, body: Body, xhr: bool) -> Result<Resp, String> {
+    pub fn request(
+        &mut self,
+        post: bool,
+        url: &str,
+        body: Body,
+        xhr: bool,
+    ) -> Result<Resp, String> {
         let r = self.once(post, url, &body, xhr, false)?;
         if r.status == 428 {
             self.refresh_seal();
             let r2 = self.once(post, url, &body, xhr, false)?;
             if r2.status == 428 {
-                return Err("FunPay требует повторный вход (428). Войдите на сайте и обновите golden_key.".into());
+                return Err(
+                    "FunPay требует повторный вход (428). Войдите на сайте и обновите golden_key."
+                        .into(),
+                );
             }
             return Ok(r2);
         }
@@ -555,13 +687,23 @@ impl Fp {
     }
 
     fn refresh_seal(&mut self) {
-        let uid = if self.app.user_id.is_empty() { "0".to_string() } else { self.app.user_id.clone() };
-        let tag: String = (0..8).map(|_| "0123456789abcdef".as_bytes()[rand::random::<usize>() % 16] as char).collect();
-        let objects = format!(r#"[{{"type":"chat_counter","id":"{uid}","tag":"{tag}","data":false}}]"#);
+        let uid = if self.app.user_id.is_empty() {
+            "0".to_string()
+        } else {
+            self.app.user_id.clone()
+        };
+        let tag: String = (0..8)
+            .map(|_| "0123456789abcdef".as_bytes()[rand::random::<usize>() % 16] as char)
+            .collect();
+        let objects =
+            format!(r#"[{{"type":"chat_counter","id":"{uid}","tag":"{tag}","data":false}}]"#);
         let _ = self.once(
             true,
             "https://funpay.com/runner/",
-            &Body::Form(vec![("objects".into(), objects), ("request".into(), "false".into())]),
+            &Body::Form(vec![
+                ("objects".into(), objects),
+                ("request".into(), "false".into()),
+            ]),
             true,
             false,
         );
@@ -622,7 +764,11 @@ impl Fp {
                 // разовый сбой не повод молчать долго: первая пауза 2 минуты, дальше 20
                 let n = {
                     let mut m = PAUSES.lock().unwrap();
-                    let e = m.entry(self.gk.trim().to_string()).or_insert(Pause { until: Instant::now(), reason: String::new(), not_known: 0 });
+                    let e = m.entry(self.gk.trim().to_string()).or_insert(Pause {
+                        until: Instant::now(),
+                        reason: String::new(),
+                        not_known: 0,
+                    });
                     e.not_known += 1;
                     e.not_known
                 };
@@ -645,20 +791,37 @@ impl Fp {
             self.cookies_dirty = true;
         }
         let url = "https://funpay.com/api/account/get";
-        let mut r = self.once(false, url, &Body::None, true, no_session).map_err(AuthFail::Temp)?;
+        let mut r = self
+            .once(false, url, &Body::None, true, no_session)
+            .map_err(AuthFail::Temp)?;
         if r.status == 428 {
             self.refresh_seal();
-            r = self.once(false, url, &Body::None, true, no_session).map_err(AuthFail::Temp)?;
+            r = self
+                .once(false, url, &Body::None, true, no_session)
+                .map_err(AuthFail::Temp)?;
         }
         if r.status == 401 || r.status == 403 {
-            crate::log::write(&format!("вход: FunPay не узнал ключ ({} сессия, HTTP {})", if no_session { "новая" } else { "старая" }, r.status));
+            crate::log::write(&format!(
+                "вход: FunPay не узнал ключ ({} сессия, HTTP {})",
+                if no_session {
+                    "новая"
+                } else {
+                    "старая"
+                },
+                r.status
+            ));
             return Err(AuthFail::NotKnown);
         }
         if r.status == 429 || r.status >= 500 {
-            return Err(AuthFail::Temp(format!("FunPay не ответил (HTTP {})", r.status)));
+            return Err(AuthFail::Temp(format!(
+                "FunPay не ответил (HTTP {})",
+                r.status
+            )));
         }
         if is_cloudflare(&r.text) {
-            return Err(AuthFail::Temp("FunPay временно закрыт защитой Cloudflare".into()));
+            return Err(AuthFail::Temp(
+                "FunPay временно закрыт защитой Cloudflare".into(),
+            ));
         }
         let v: serde_json::Value = match serde_json::from_str(&r.text) {
             Ok(v) => v,
@@ -666,7 +829,10 @@ impl Fp {
             Err(_) => return self.load_main(no_session),
         };
         let Some(d) = v.get("data").filter(|d| d.is_object()) else {
-            return Err(AuthFail::Temp(format!("Не удалось прочитать данные аккаунта (HTTP {})", r.status)));
+            return Err(AuthFail::Temp(format!(
+                "Не удалось прочитать данные аккаунта (HTTP {})",
+                r.status
+            )));
         };
         let uid = match d.get("user_id") {
             Some(serde_json::Value::Number(n)) => n.to_string(),
@@ -678,37 +844,81 @@ impl Fp {
         }
         if d.get("banned").and_then(|b| b.as_bool()).unwrap_or(false) {
             let ban = d.get("ban");
-            let mut reason = ban.and_then(|b| b.get("comment")).and_then(|c| c.as_str()).filter(|c| !c.trim().is_empty()).map(|c| c.trim().to_string()).unwrap_or_else(|| "администрацией FunPay".into());
-            if let Some(exp) = ban.and_then(|b| b.get("expires_at")).and_then(|e| e.as_str()) {
+            let mut reason = ban
+                .and_then(|b| b.get("comment"))
+                .and_then(|c| c.as_str())
+                .filter(|c| !c.trim().is_empty())
+                .map(|c| c.trim().to_string())
+                .unwrap_or_else(|| "администрацией FunPay".into());
+            if let Some(exp) = ban
+                .and_then(|b| b.get("expires_at"))
+                .and_then(|e| e.as_str())
+            {
                 if let Ok(t) = chrono::DateTime::parse_from_rfc3339(exp) {
-                    reason.push_str(&format!(", до {}", t.with_timezone(&chrono::Local).format("%d.%m.%Y %H:%M")));
+                    reason.push_str(&format!(
+                        ", до {}",
+                        t.with_timezone(&chrono::Local).format("%d.%m.%Y %H:%M")
+                    ));
                 }
             }
             return Err(AuthFail::Banned(reason));
         }
-        let csrf = d.pointer("/session/csrf_token").and_then(|c| c.as_str()).unwrap_or("").to_string();
+        let csrf = d
+            .pointer("/session/csrf_token")
+            .and_then(|c| c.as_str())
+            .unwrap_or("")
+            .to_string();
         if csrf.is_empty() {
             return Err(AuthFail::Temp("FunPay не прислал csrf".into()));
         }
         let avatar = d
             .get("avatar")
-            .and_then(|a| a.get("large_url").and_then(|u| u.as_str()).filter(|u| !u.is_empty()).or_else(|| a.get("small_url").and_then(|u| u.as_str())))
+            .and_then(|a| {
+                a.get("large_url")
+                    .and_then(|u| u.as_str())
+                    .filter(|u| !u.is_empty())
+                    .or_else(|| a.get("small_url").and_then(|u| u.as_str()))
+            })
             .unwrap_or("")
             .to_string();
-        let cur = d.get("currency").and_then(|c| c.as_str()).unwrap_or("RUB").to_string();
+        let cur = d
+            .get("currency")
+            .and_then(|c| c.as_str())
+            .unwrap_or("RUB")
+            .to_string();
         let balance = d
             .pointer(&format!("/balances/{cur}/amount"))
-            .and_then(|a| a.as_str().map(|x| x.to_string()).or_else(|| a.as_f64().map(|f| f.to_string())))
+            .and_then(|a| {
+                a.as_str()
+                    .map(|x| x.to_string())
+                    .or_else(|| a.as_f64().map(|f| f.to_string()))
+            })
             .map(|a| fmt_balance(&a, &cur))
             .unwrap_or_default();
-        Ok(AppData { csrf, user_id: uid, username: d.get("username").and_then(|u| u.as_str()).unwrap_or("").to_string(), avatar, balance, blocked: None })
+        Ok(AppData {
+            csrf,
+            user_id: uid,
+            username: d
+                .get("username")
+                .and_then(|u| u.as_str())
+                .unwrap_or("")
+                .to_string(),
+            avatar,
+            balance,
+            blocked: None,
+        })
     }
 
     /// Запасной путь: данные аккаунта с главной страницы.
     fn load_main(&mut self, no_session: bool) -> Result<AppData, AuthFail> {
-        let r = self.once(false, "https://funpay.com/", &Body::None, false, no_session).map_err(AuthFail::Temp)?;
+        let r = self
+            .once(false, "https://funpay.com/", &Body::None, false, no_session)
+            .map_err(AuthFail::Temp)?;
         let Some(d) = parse::parse_main(&r.text) else {
-            return Err(AuthFail::Temp(format!("Не удалось прочитать страницу FunPay (HTTP {})", r.status)));
+            return Err(AuthFail::Temp(format!(
+                "Не удалось прочитать страницу FunPay (HTTP {})",
+                r.status
+            )));
         };
         if let Some(reason) = d.blocked.clone() {
             return Err(AuthFail::Banned(reason));
@@ -749,7 +959,11 @@ impl Fp {
                 self.csrf_rejected = true;
                 self.app.csrf.clear();
             }
-            let msg = v.get("msg").and_then(|m| m.as_str()).filter(|m| !m.trim().is_empty()).map(|m| m.to_string());
+            let msg = v
+                .get("msg")
+                .and_then(|m| m.as_str())
+                .filter(|m| !m.trim().is_empty())
+                .map(|m| m.to_string());
             return Err(msg.unwrap_or_else(|| format!("FunPay отказал (HTTP {})", r.status)));
         }
         Ok(v)
@@ -757,13 +971,23 @@ impl Fp {
 
     /// Тег списка чатов для следующего запроса: сохранённый, либо пустой (нет кэша или пора обновить целиком).
     fn bm_tag_to_send(&mut self) -> String {
-        let stale = self.bm_full_at.map(|t| t.elapsed() > BOOKMARKS_FULL_EVERY).unwrap_or(true);
-        if self.bm_cache.is_none() || stale { String::new() } else { self.bm_tag.clone() }
+        let stale = self
+            .bm_full_at
+            .map(|t| t.elapsed() > BOOKMARKS_FULL_EVERY)
+            .unwrap_or(true);
+        if self.bm_cache.is_none() || stale {
+            String::new()
+        } else {
+            self.bm_tag.clone()
+        }
     }
 
     /// Имя чата для chat_node: users-1-2 из списка чатов, если оно известно, иначе как есть.
     fn node_key(&self, node: &str) -> String {
-        self.node_names.get(node).cloned().unwrap_or_else(|| node.to_string())
+        self.node_names
+            .get(node)
+            .cloned()
+            .unwrap_or_else(|| node.to_string())
     }
 
     /// Тег чата по имени (users-1-2, flood, game-…).
@@ -789,11 +1013,24 @@ impl Fp {
 
     /// orders_counters: Some(true), если счётчики заказов изменились с прошлого ответа.
     fn take_counters(&mut self, v: &serde_json::Value, uid: &str) -> bool {
-        let Some(arr) = v.get("objects").and_then(|o| o.as_array()) else { return false };
+        let Some(arr) = v.get("objects").and_then(|o| o.as_array()) else {
+            return false;
+        };
         for o in arr {
-            if o.get("type").and_then(|t| t.as_str()) != Some("orders_counters") { continue; }
-            let id = o.get("id").map(|i| i.as_str().map(|x| x.to_string()).unwrap_or_else(|| i.to_string())).unwrap_or_default();
-            if id != uid { continue; }
+            if o.get("type").and_then(|t| t.as_str()) != Some("orders_counters") {
+                continue;
+            }
+            let id = o
+                .get("id")
+                .map(|i| {
+                    i.as_str()
+                        .map(|x| x.to_string())
+                        .unwrap_or_else(|| i.to_string())
+                })
+                .unwrap_or_default();
+            if id != uid {
+                continue;
+            }
             match o.get("data") {
                 Some(serde_json::Value::Bool(false)) => {
                     self.oc_tag.clear();
@@ -801,7 +1038,11 @@ impl Fp {
                     self.need_recheck = true;
                 }
                 Some(d) => {
-                    self.oc_tag = o.get("tag").and_then(|t| t.as_str()).unwrap_or("").to_string();
+                    self.oc_tag = o
+                        .get("tag")
+                        .and_then(|t| t.as_str())
+                        .unwrap_or("")
+                        .to_string();
                     let s = d.to_string();
                     let changed = self.oc_data.as_ref().map(|x| *x != s).unwrap_or(false);
                     self.oc_data = Some(s);
@@ -815,13 +1056,34 @@ impl Fp {
 
     /// Разбор chat_bookmarks из ответа runner: Some(список), если пришёл новый; None, если без изменений.
     /// Err, если список недоступен в этой сессии (data: false).
-    fn take_bookmarks(&mut self, v: &serde_json::Value, uid: &str, sent_full: bool) -> Result<Option<Vec<ChatItem>>, String> {
-        let Some(arr) = v.get("objects").and_then(|o| o.as_array()) else { return Ok(None) };
+    fn take_bookmarks(
+        &mut self,
+        v: &serde_json::Value,
+        uid: &str,
+        sent_full: bool,
+    ) -> Result<Option<Vec<ChatItem>>, String> {
+        let Some(arr) = v.get("objects").and_then(|o| o.as_array()) else {
+            return Ok(None);
+        };
         for o in arr {
-            if o.get("type").and_then(|t| t.as_str()) != Some("chat_bookmarks") { continue; }
-            let id = o.get("id").map(|i| i.as_str().map(|x| x.to_string()).unwrap_or_else(|| i.to_string())).unwrap_or_default();
-            if id != uid { continue; }
-            if o.get("data").map(|d| d == &serde_json::Value::Bool(false)).unwrap_or(false) {
+            if o.get("type").and_then(|t| t.as_str()) != Some("chat_bookmarks") {
+                continue;
+            }
+            let id = o
+                .get("id")
+                .map(|i| {
+                    i.as_str()
+                        .map(|x| x.to_string())
+                        .unwrap_or_else(|| i.to_string())
+                })
+                .unwrap_or_default();
+            if id != uid {
+                continue;
+            }
+            if o.get("data")
+                .map(|d| d == &serde_json::Value::Bool(false))
+                .unwrap_or(false)
+            {
                 self.bm_tag.clear();
                 self.bm_cache = None;
                 // сессия не действует или бан: перед следующим запросом проверим account/get
@@ -833,9 +1095,15 @@ impl Fp {
                 for (id, name) in parse::bookmark_names(html) {
                     self.node_names.insert(id, name);
                 }
-                self.bm_tag = o.get("tag").and_then(|t| t.as_str()).unwrap_or("").to_string();
+                self.bm_tag = o
+                    .get("tag")
+                    .and_then(|t| t.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 self.bm_cache = Some(list.clone());
-                if sent_full { self.bm_full_at = Some(Instant::now()); }
+                if sent_full {
+                    self.bm_full_at = Some(Instant::now());
+                }
                 return Ok(Some(list));
             }
         }
@@ -844,7 +1112,11 @@ impl Fp {
 
     /// runner с одним повтором, только если FunPay отклонил csrf.
     /// При сетевых ошибках, 429 и 5xx не повторяем: паузу делает вызывающий.
-    fn runner_csrf_retry(&mut self, objects: &str, request: &str) -> Result<serde_json::Value, String> {
+    fn runner_csrf_retry(
+        &mut self,
+        objects: &str,
+        request: &str,
+    ) -> Result<serde_json::Value, String> {
         match self.runner(objects, request) {
             Ok(v) => Ok(v),
             Err(_) if self.csrf_rejected => {
@@ -858,7 +1130,8 @@ impl Fp {
     pub fn bookmarks(&mut self) -> Result<Vec<ChatItem>, String> {
         let uid = self.ensure_auth(false).map(|_| self.app.user_id.clone())?;
         let tag = self.bm_tag_to_send();
-        let objects = format!(r#"[{{"type":"chat_bookmarks","id":"{uid}","tag":"{tag}","data":false}}]"#);
+        let objects =
+            format!(r#"[{{"type":"chat_bookmarks","id":"{uid}","tag":"{tag}","data":false}}]"#);
         let v = self.runner_csrf_retry(&objects, "false")?;
         match self.take_bookmarks(&v, &uid, tag.is_empty())? {
             Some(list) => Ok(list),
@@ -868,20 +1141,33 @@ impl Fp {
 
     /// Один запрос runner, как делает сам сайт: список чатов, счётчики заказов, новые сообщения
     /// открытого чата и его панель ("Смотрит лот").
-    pub fn poll(&mut self, open: Option<(&str, u64)>, panel: Option<&mut ChatPanel>, ctx: &mut AuthorCtx) -> Result<PollOut, String> {
+    pub fn poll(
+        &mut self,
+        open: Option<(&str, u64)>,
+        panel: Option<&mut ChatPanel>,
+        ctx: &mut AuthorCtx,
+    ) -> Result<PollOut, String> {
         self.ensure_auth(false)?;
         let uid = self.app.user_id.clone();
         let bm_tag = self.bm_tag_to_send();
-        let oc_tag = if self.oc_data.is_some() { self.oc_tag.clone() } else { String::new() };
+        let oc_tag = if self.oc_data.is_some() {
+            self.oc_tag.clone()
+        } else {
+            String::new()
+        };
         let mut objs = vec![
             format!(r#"{{"type":"chat_bookmarks","id":"{uid}","tag":"{bm_tag}","data":false}}"#),
             format!(r#"{{"type":"orders_counters","id":"{uid}","tag":"{oc_tag}","data":false}}"#),
         ];
         if self.events_on && !self.ev_dead {
             // при старте пустой тег, дальше тег из последнего дочитанного чтения ленты
-            objs.push(serde_json::json!({ "type": "events", "id": uid, "tag": self.ev_tag }).to_string());
+            objs.push(
+                serde_json::json!({ "type": "events", "id": uid, "tag": self.ev_tag }).to_string(),
+            );
         }
-        let open_key = open.map(|(node, _)| self.node_key(node)).filter(|k| !self.dead_nodes.contains(k));
+        let open_key = open
+            .map(|(node, _)| self.node_key(node))
+            .filter(|k| !self.dead_nodes.contains(k));
         if let (Some((_, last)), Some(node)) = (open, open_key.as_deref()) {
             let tag = self.node_tag(node);
             objs.push(format!(
@@ -891,16 +1177,30 @@ impl Fp {
         let mut panel = panel;
         if let Some(p) = panel.as_deref() {
             if !p.kind.is_empty() && !p.id.is_empty() {
-                objs.push(serde_json::json!({ "type": p.kind, "id": p.id, "tag": p.tag, "data": false }).to_string());
+                objs.push(
+                    serde_json::json!({ "type": p.kind, "id": p.id, "tag": p.tag, "data": false })
+                        .to_string(),
+                );
             }
         }
         let objects = format!("[{}]", objs.join(","));
         let v = self.runner_csrf_retry(&objects, "false")?;
-        let mut out = PollOut { chats: self.take_bookmarks(&v, &uid, bm_tag.is_empty())?, counters_changed: self.take_counters(&v, &uid), ..Default::default() };
+        let mut out = PollOut {
+            chats: self.take_bookmarks(&v, &uid, bm_tag.is_empty())?,
+            counters_changed: self.take_counters(&v, &uid),
+            ..Default::default()
+        };
         if let Some(arr) = v.get("objects").and_then(|o| o.as_array()) {
             for o in arr {
                 let ty = o.get("type").and_then(|t| t.as_str()).unwrap_or("");
-                let id = o.get("id").map(|i| i.as_str().map(|x| x.to_string()).unwrap_or_else(|| i.to_string())).unwrap_or_default();
+                let id = o
+                    .get("id")
+                    .map(|i| {
+                        i.as_str()
+                            .map(|x| x.to_string())
+                            .unwrap_or_else(|| i.to_string())
+                    })
+                    .unwrap_or_default();
                 if ty == "events" && id == uid {
                     match o.get("data") {
                         // лента недоступна в этой сессии: больше не запрашиваем, аккаунт перепроверим
@@ -912,13 +1212,22 @@ impl Fp {
                         }
                         // новые события; пока прошлое чтение не закончено, тег не трогаем
                         Some(serde_json::Value::Bool(true)) if self.ev_pending.is_none() => {
-                            self.ev_pending = Some(o.get("tag").and_then(|t| t.as_str()).unwrap_or("").to_string());
+                            self.ev_pending = Some(
+                                o.get("tag")
+                                    .and_then(|t| t.as_str())
+                                    .unwrap_or("")
+                                    .to_string(),
+                            );
                         }
                         _ => {}
                     }
                 } else if ty == "chat_node" {
-                    let Some(node) = open_key.clone() else { continue };
-                    if id != node { continue; }
+                    let Some(node) = open_key.clone() else {
+                        continue;
+                    };
+                    if id != node {
+                        continue;
+                    }
                     self.take_node(&node, o);
                     if let Some(m) = o.pointer("/data/messages") {
                         let mut list = parse::parse_messages_json(m, ctx, now_msk());
@@ -932,8 +1241,16 @@ impl Fp {
                         match o.get("data") {
                             Some(serde_json::Value::Bool(false)) => p.kind.clear(),
                             Some(d) => {
-                                p.tag = o.get("tag").and_then(|t| t.as_str()).unwrap_or("").to_string();
-                                let html = d.get("html").and_then(|h| h.as_str()).or_else(|| d.as_str()).unwrap_or("");
+                                p.tag = o
+                                    .get("tag")
+                                    .and_then(|t| t.as_str())
+                                    .unwrap_or("")
+                                    .to_string();
+                                let html = d
+                                    .get("html")
+                                    .and_then(|h| h.as_str())
+                                    .or_else(|| d.as_str())
+                                    .unwrap_or("");
                                 out.panel = Some(parse::parse_chat_panel(html));
                             }
                             None => {}
@@ -947,7 +1264,12 @@ impl Fp {
 
     pub fn chat_page(&mut self, node: &str, ctx: &mut AuthorCtx) -> Result<ChatPage, String> {
         self.ensure_auth(false)?;
-        let r = self.request(false, &format!("https://funpay.com/chat/?node={node}"), Body::None, false)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/chat/?node={node}"),
+            Body::None,
+            false,
+        )?;
         if r.status >= 400 {
             return Err(format!("Чат не открылся (HTTP {})", r.status));
         }
@@ -955,20 +1277,44 @@ impl Fp {
     }
 
     /// Сообщения до `before` (или последние 100, если before = None). Возвращает (сообщения, есть ли ещё).
-    pub fn history(&mut self, node: &str, before: Option<u64>, ctx: &mut AuthorCtx) -> Result<(Vec<Message>, bool, String), String> {
-        let last = before.map(|b| b.to_string()).unwrap_or_else(|| "99999999999999".into());
+    pub fn history(
+        &mut self,
+        node: &str,
+        before: Option<u64>,
+        ctx: &mut AuthorCtx,
+    ) -> Result<(Vec<Message>, bool, String), String> {
+        let last = before
+            .map(|b| b.to_string())
+            .unwrap_or_else(|| "99999999999999".into());
         let url = format!("https://funpay.com/chat/history?node={node}&last_message={last}");
         let r = self.request(false, &url, Body::None, true)?;
-        let v: serde_json::Value = serde_json::from_str(&r.text).map_err(|_| format!("История не загрузилась (HTTP {})", r.status))?;
+        let v: serde_json::Value = serde_json::from_str(&r.text)
+            .map_err(|_| format!("История не загрузилась (HTTP {})", r.status))?;
         let chat = v.get("chat").ok_or("История не загрузилась")?;
-        let name = chat.pointer("/node/name").and_then(|n| n.as_str()).unwrap_or(node).to_string();
-        let more = chat.get("hasHistory").and_then(|h| h.as_bool()).unwrap_or(false);
-        let msgs = parse::parse_messages_json(chat.get("messages").unwrap_or(&serde_json::Value::Null), ctx, now_msk());
+        let name = chat
+            .pointer("/node/name")
+            .and_then(|n| n.as_str())
+            .unwrap_or(node)
+            .to_string();
+        let more = chat
+            .get("hasHistory")
+            .and_then(|h| h.as_bool())
+            .unwrap_or(false);
+        let msgs = parse::parse_messages_json(
+            chat.get("messages").unwrap_or(&serde_json::Value::Null),
+            ctx,
+            now_msk(),
+        );
         Ok((msgs, more, name))
     }
 
     /// Новые сообщения после last_id через runner (заодно отмечает чат прочитанным).
-    pub fn poll_node(&mut self, node: &str, last_id: u64, ctx: &mut AuthorCtx) -> Result<Vec<Message>, String> {
+    pub fn poll_node(
+        &mut self,
+        node: &str,
+        last_id: u64,
+        ctx: &mut AuthorCtx,
+    ) -> Result<Vec<Message>, String> {
         let last = last_id as i64;
         let key = self.node_key(node);
         let node = key.as_str();
@@ -997,7 +1343,12 @@ impl Fp {
 
     /// Отправка сообщения. Если ответа нет (тайм-аут, обрыв, 5xx), сначала смотрим последние сообщения
     /// чата и отправляем ещё раз, только если сообщения там точно нет. После 429 один повтор с паузой.
-    pub fn send_message(&mut self, node: &str, text: &str, image_id: Option<&str>) -> Result<(), String> {
+    pub fn send_message(
+        &mut self,
+        node: &str,
+        text: &str,
+        image_id: Option<&str>,
+    ) -> Result<(), String> {
         let first = self.post_message(node, text, image_id);
         let e = match first {
             Ok(()) => return Ok(()),
@@ -1017,12 +1368,23 @@ impl Fp {
         }
         if e.contains("HTTP 429") {
             std::thread::sleep(Duration::from_secs(6 + rand::random::<u64>() % 4));
-            return self.post_message(node, text, image_id).map_err(|e2| if self.last_maybe { MAYBE_SENT.into() } else { e2 });
+            return self.post_message(node, text, image_id).map_err(|e2| {
+                if self.last_maybe {
+                    MAYBE_SENT.into()
+                } else {
+                    e2
+                }
+            });
         }
         Err(e)
     }
 
-    fn post_message(&mut self, node: &str, text: &str, image_id: Option<&str>) -> Result<(), String> {
+    fn post_message(
+        &mut self,
+        node: &str,
+        text: &str,
+        image_id: Option<&str>,
+    ) -> Result<(), String> {
         let mut data = serde_json::json!({ "node": node, "last_message": -1 });
         match image_id {
             Some(id) => {
@@ -1038,7 +1400,11 @@ impl Fp {
                 let s = v.to_string();
                 crate::log::write(&format!(
                     "отправка {} в {node} не прошла: {e}; ответ: {}",
-                    if image_id.is_some() { "картинки" } else { "текста" },
+                    if image_id.is_some() {
+                        "картинки"
+                    } else {
+                        "текста"
+                    },
                     s.chars().take(300).collect::<String>()
                 ));
                 Err(e)
@@ -1049,7 +1415,13 @@ impl Fp {
 
     /// Есть ли среди последних сообщений чата наше с этим текстом. None: проверить не удалось.
     fn message_arrived(&mut self, node: &str, text: &str) -> Option<bool> {
-        let norm = |t: &str| crate::fpt::strip(t).split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+        let norm = |t: &str| {
+            crate::fpt::strip(t)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase()
+        };
         let want: String = norm(text).chars().take(100).collect();
         let me = self.app.user_id.clone();
         let mut ctx = AuthorCtx::default();
@@ -1065,7 +1437,12 @@ impl Fp {
         Some(found)
     }
 
-    pub fn upload_chat_image(&mut self, bytes: Vec<u8>, name: &str, mime: &str) -> Result<String, String> {
+    pub fn upload_chat_image(
+        &mut self,
+        bytes: Vec<u8>,
+        name: &str,
+        mime: &str,
+    ) -> Result<String, String> {
         self.ensure_auth(false)?;
         let body = Body::File {
             field: "file".into(),
@@ -1078,7 +1455,11 @@ impl Fp {
         let v: serde_json::Value = match serde_json::from_str(&r.text) {
             Ok(v) => v,
             Err(_) => {
-                crate::log::write(&format!("addChatImage HTTP {} не JSON: {}", r.status, r.text.chars().take(300).collect::<String>()));
+                crate::log::write(&format!(
+                    "addChatImage HTTP {} не JSON: {}",
+                    r.status,
+                    r.text.chars().take(300).collect::<String>()
+                ));
                 return Err(format!("Картинка не загрузилась (HTTP {})", r.status));
             }
         };
@@ -1095,8 +1476,15 @@ impl Fp {
                 }
             }
         }
-        crate::log::write(&format!("addChatImage отказ: {}", r.text.chars().take(300).collect::<String>()));
-        Err(v.get("msg").and_then(|m| m.as_str()).unwrap_or("FunPay не принял картинку").to_string())
+        crate::log::write(&format!(
+            "addChatImage отказ: {}",
+            r.text.chars().take(300).collect::<String>()
+        ));
+        Err(v
+            .get("msg")
+            .and_then(|m| m.as_str())
+            .unwrap_or("FunPay не принял картинку")
+            .to_string())
     }
 
     pub fn upload_avatar(&mut self, png: Vec<u8>) -> Result<(), String> {
@@ -1114,7 +1502,11 @@ impl Fp {
         }
         if let Ok(v) = serde_json::from_str::<serde_json::Value>(&r.text) {
             if v.get("error").and_then(|e| e.as_bool()).unwrap_or(false) {
-                return Err(v.get("msg").and_then(|m| m.as_str()).unwrap_or("FunPay не принял аватарку").to_string());
+                return Err(v
+                    .get("msg")
+                    .and_then(|m| m.as_str())
+                    .unwrap_or("FunPay не принял аватарку")
+                    .to_string());
             }
         }
         Ok(())
@@ -1122,16 +1514,29 @@ impl Fp {
 
     pub fn profile(&mut self, user_id: &str) -> Result<parse::Profile, String> {
         self.ensure_auth(false)?;
-        let r = self.request(false, &format!("https://funpay.com/users/{user_id}/"), Body::None, false)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/users/{user_id}/"),
+            Body::None,
+            false,
+        )?;
         if r.status >= 400 {
             return Err(format!("Профиль не открылся (HTTP {})", r.status));
         }
         Ok(parse::parse_profile(&r.text, user_id))
     }
 
-    pub fn more_reviews(&mut self, user_id: &str, cont: &str) -> Result<(Vec<parse::Review>, String), String> {
+    pub fn more_reviews(
+        &mut self,
+        user_id: &str,
+        cont: &str,
+    ) -> Result<(Vec<parse::Review>, String), String> {
         self.ensure_auth(false)?;
-        let body = Body::Form(vec![("user_id".into(), user_id.into()), ("continue".into(), cont.into()), ("filter".into(), String::new())]);
+        let body = Body::Form(vec![
+            ("user_id".into(), user_id.into()),
+            ("continue".into(), cont.into()),
+            ("filter".into(), String::new()),
+        ]);
         let r = self.request(true, "https://funpay.com/users/reviews", body, true)?;
         let doc = scraper::Html::parse_document(&r.text);
         Ok((parse::parse_reviews(&doc), parse::parse_continue(&doc)))
@@ -1139,7 +1544,12 @@ impl Fp {
 
     pub fn order(&mut self, id: &str) -> Result<parse::Order, String> {
         self.ensure_auth(false)?;
-        let r = self.request(false, &format!("https://funpay.com/orders/{id}/"), Body::None, false)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/orders/{id}/"),
+            Body::None,
+            false,
+        )?;
         if r.status >= 400 {
             return Err(format!("Заказ не открылся (HTTP {})", r.status));
         }
@@ -1150,7 +1560,11 @@ impl Fp {
         Ok(o)
     }
 
-    fn post_form(&mut self, url: &str, mut fields: Vec<(String, String)>) -> Result<serde_json::Value, String> {
+    fn post_form(
+        &mut self,
+        url: &str,
+        mut fields: Vec<(String, String)>,
+    ) -> Result<serde_json::Value, String> {
         self.ensure_auth(false)?;
         fields.push(("csrf_token".into(), self.app.csrf.clone()));
         let r = self.request(true, url, Body::Form(fields), true)?;
@@ -1158,37 +1572,63 @@ impl Fp {
             return Err(format!("FunPay ответил ошибкой (HTTP {})", r.status));
         }
         let v: serde_json::Value = serde_json::from_str(&r.text).unwrap_or(serde_json::Value::Null);
-        if v.get("error").map(|e| e.as_bool().unwrap_or(false) || e.as_i64().unwrap_or(0) != 0).unwrap_or(false) {
-            return Err(v.get("msg").and_then(|m| m.as_str()).unwrap_or("FunPay не выполнил действие").to_string());
+        if v.get("error")
+            .map(|e| e.as_bool().unwrap_or(false) || e.as_i64().unwrap_or(0) != 0)
+            .unwrap_or(false)
+        {
+            return Err(v
+                .get("msg")
+                .and_then(|m| m.as_str())
+                .unwrap_or("FunPay не выполнил действие")
+                .to_string());
         }
         Ok(v)
     }
 
     pub fn refund(&mut self, id: &str) -> Result<(), String> {
-        self.post_form("https://funpay.com/orders/refund", vec![("id".into(), id.into())]).map(|_| ())
+        self.post_form(
+            "https://funpay.com/orders/refund",
+            vec![("id".into(), id.into())],
+        )
+        .map(|_| ())
     }
 
     pub fn confirm_order(&mut self, id: &str) -> Result<(), String> {
-        self.post_form("https://funpay.com/orders/complete", vec![("id".into(), id.into())]).map(|_| ())
+        self.post_form(
+            "https://funpay.com/orders/complete",
+            vec![("id".into(), id.into())],
+        )
+        .map(|_| ())
     }
 
     pub fn review(&mut self, id: &str, text: &str, rating: i32) -> Result<(), String> {
         let uid = self.app.user_id.clone();
         self.post_form(
             "https://funpay.com/orders/review",
-            vec![("orderId".into(), id.into()), ("text".into(), text.into()), ("rating".into(), rating.to_string()), ("authorId".into(), uid)],
+            vec![
+                ("orderId".into(), id.into()),
+                ("text".into(), text.into()),
+                ("rating".into(), rating.to_string()),
+                ("authorId".into(), uid),
+            ],
         )
         .map(|_| ())
     }
 
     pub fn review_delete(&mut self, id: &str) -> Result<(), String> {
         let uid = self.app.user_id.clone();
-        self.post_form("https://funpay.com/orders/reviewDelete", vec![("orderId".into(), id.into()), ("authorId".into(), uid)]).map(|_| ())
+        self.post_form(
+            "https://funpay.com/orders/reviewDelete",
+            vec![("orderId".into(), id.into()), ("authorId".into(), uid)],
+        )
+        .map(|_| ())
     }
 
     /// Пометить чат прочитанным: открыть его в runner с last_message = -1.
     pub fn mark_read(&mut self, node: &str) -> Result<(), String> {
-        let objects = format!(r#"[{{"type":"chat_node","id":"{node}","tag":"","data":{{"node":"{node}","last_message":0,"content":""}}}}]"#);
+        let objects = format!(
+            r#"[{{"type":"chat_node","id":"{node}","tag":"","data":{{"node":"{node}","last_message":0,"content":""}}}}]"#
+        );
         self.runner(&objects, "false").map(|_| ())
     }
 
@@ -1204,14 +1644,32 @@ impl Fp {
     }
 
     /// Продажи (sales=true) или покупки. Первая страница обычным GET, дальше POST с continue.
-    pub fn trade_page(&mut self, sales: bool, state: &str, cont: &str) -> Result<(Vec<crate::money::TradeItem>, String), String> {
+    pub fn trade_page(
+        &mut self,
+        sales: bool,
+        state: &str,
+        cont: &str,
+    ) -> Result<(Vec<crate::money::TradeItem>, String), String> {
         self.ensure_auth(false)?;
-        let base = if sales { "https://funpay.com/orders/trade" } else { "https://funpay.com/orders/" };
-        let url = if state.is_empty() { base.to_string() } else { format!("{base}?state={state}") };
+        let base = if sales {
+            "https://funpay.com/orders/trade"
+        } else {
+            "https://funpay.com/orders/"
+        };
+        let url = if state.is_empty() {
+            base.to_string()
+        } else {
+            format!("{base}?state={state}")
+        };
         let r = if cont.is_empty() {
             self.request(false, &url, Body::None, false)?
         } else {
-            self.request(true, &url, Body::Form(vec![("continue".into(), cont.into())]), true)?
+            self.request(
+                true,
+                &url,
+                Body::Form(vec![("continue".into(), cont.into())]),
+                true,
+            )?
         };
         if r.status >= 400 {
             return Err(format!("Список заказов не открылся (HTTP {})", r.status));
@@ -1220,7 +1678,10 @@ impl Fp {
     }
 
     /// Страница «Финансов» (users/transactions).
-    pub fn transactions_page(&mut self, cont: &str) -> Result<(Vec<crate::money::Txn>, String), String> {
+    pub fn transactions_page(
+        &mut self,
+        cont: &str,
+    ) -> Result<(Vec<crate::money::Txn>, String), String> {
         self.ensure_auth(false)?;
         let body = Body::Form(vec![
             ("user_id".into(), self.app.user_id.clone()),
@@ -1232,7 +1693,10 @@ impl Fp {
             return Err(format!("Финансы не открылись (HTTP {})", r.status));
         }
         if cont.is_empty() {
-            crate::log::write(&format!("финансы, разметка строк: {}", crate::money::txn_markup_summary(&r.text)));
+            crate::log::write(&format!(
+                "финансы, разметка строк: {}",
+                crate::money::txn_markup_summary(&r.text)
+            ));
         }
         Ok(crate::money::parse_transactions(&r.text))
     }
@@ -1242,11 +1706,24 @@ impl Fp {
     }
 
     /// POST lots/offerSave. Ok(ответ), если FunPay не сообщил об ошибке.
-    fn offer_save(&mut self, form: Vec<(String, String)>, referer: &str) -> Result<serde_json::Value, String> {
+    fn offer_save(
+        &mut self,
+        form: Vec<(String, String)>,
+        referer: &str,
+    ) -> Result<serde_json::Value, String> {
         let _ = referer;
-        let r = self.request(true, "https://funpay.com/lots/offerSave", Body::Form(form), true)?;
+        let r = self.request(
+            true,
+            "https://funpay.com/lots/offerSave",
+            Body::Form(form),
+            true,
+        )?;
         if r.status >= 400 {
-            crate::log::write(&format!("offerSave HTTP {}: {}", r.status, r.text.chars().take(300).collect::<String>()));
+            crate::log::write(&format!(
+                "offerSave HTTP {}: {}",
+                r.status,
+                r.text.chars().take(300).collect::<String>()
+            ));
             return Err(format!("FunPay не сохранил лот (HTTP {})", r.status));
         }
         let v: serde_json::Value = serde_json::from_str(&r.text).unwrap_or(serde_json::Value::Null);
@@ -1256,23 +1733,42 @@ impl Fp {
             Some(serde_json::Value::String(s)) => !s.is_empty() && s != "0" && s != "false",
             _ => false,
         };
-        let errors = v.get("errors").and_then(|e| e.as_array()).cloned().unwrap_or_default();
+        let errors = v
+            .get("errors")
+            .and_then(|e| e.as_array())
+            .cloned()
+            .unwrap_or_default();
         if !err_flag && errors.is_empty() {
             return Ok(v);
         }
         let mut parts: Vec<String> = Vec::new();
-        if let Some(m) = v.get("msg").and_then(|m| m.as_str()).filter(|m| !m.is_empty()) {
+        if let Some(m) = v
+            .get("msg")
+            .and_then(|m| m.as_str())
+            .filter(|m| !m.is_empty())
+        {
             parts.push(m.to_string());
         }
         for e in errors {
             match e {
-                serde_json::Value::Array(a) if a.len() >= 2 => parts.push(format!("{}: {}", a[0].as_str().unwrap_or(""), a[1].as_str().unwrap_or(""))),
+                serde_json::Value::Array(a) if a.len() >= 2 => parts.push(format!(
+                    "{}: {}",
+                    a[0].as_str().unwrap_or(""),
+                    a[1].as_str().unwrap_or("")
+                )),
                 serde_json::Value::String(s) => parts.push(s),
                 _ => {}
             }
         }
-        crate::log::write(&format!("offerSave отказ: {}", r.text.chars().take(300).collect::<String>()));
-        Err(if parts.is_empty() { "FunPay не сохранил лот".into() } else { parts.join("; ") })
+        crate::log::write(&format!(
+            "offerSave отказ: {}",
+            r.text.chars().take(300).collect::<String>()
+        ));
+        Err(if parts.is_empty() {
+            "FunPay не сохранил лот".into()
+        } else {
+            parts.join("; ")
+        })
     }
 
     /// Временный лот с кодом для подтверждения аккаунта на сервере описаний
@@ -1280,7 +1776,12 @@ impl Fp {
     pub fn create_verify_lot(&mut self, code: &str) -> Result<(), String> {
         self.ensure_auth(false)?;
         let node = "2046";
-        let r = self.request(false, &format!("https://funpay.com/lots/offerEdit?node={node}"), Body::None, false)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/lots/offerEdit?node={node}"),
+            Body::None,
+            false,
+        )?;
         if r.status >= 400 {
             return Err(format!("Форма лота не открылась (HTTP {})", r.status));
         }
@@ -1311,7 +1812,11 @@ impl Fp {
             match self.offer_save(f.body(), &referer) {
                 Ok(_) => return Ok(()),
                 Err(e) => {
-                    let named: Vec<String> = e.split(';').filter_map(|p| p.split_once(':').map(|x| x.0.trim().to_string())).filter(|n| !n.is_empty()).collect();
+                    let named: Vec<String> = e
+                        .split(';')
+                        .filter_map(|p| p.split_once(':').map(|x| x.0.trim().to_string()))
+                        .filter(|n| !n.is_empty())
+                        .collect();
                     last = e;
                     if named.is_empty() {
                         break;
@@ -1325,7 +1830,13 @@ impl Fp {
 
     /// Произвольный запрос к funpay.com для плагинов: куки подставляются здесь и наружу не отдаются.
     /// Перенаправления идут только внутри funpay.com.
-    pub fn raw(&mut self, method: &str, url: &str, body: Option<(String, Vec<u8>)>, headers: &[(String, String)]) -> Result<(u16, String, String), String> {
+    pub fn raw(
+        &mut self,
+        method: &str,
+        url: &str,
+        body: Option<(String, Vec<u8>)>,
+        headers: &[(String, String)],
+    ) -> Result<(u16, String, String), String> {
         self.ensure_auth(false)?;
         if let Some(r) = paused(&self.gk) {
             return Err(r);
@@ -1337,7 +1848,8 @@ impl Fp {
             if !is_funpay_url(&url) {
                 return Err("Перенаправление за пределы funpay.com заблокировано".into());
             }
-            let m = reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| "Неизвестный метод запроса".to_string())?;
+            let m = reqwest::Method::from_bytes(method.as_bytes())
+                .map_err(|_| "Неизвестный метод запроса".to_string())?;
             let mut rb = self
                 .http
                 .request(m, &url)
@@ -1347,7 +1859,12 @@ impl Fp {
             for (k, v) in headers {
                 let kl = k.to_ascii_lowercase();
                 // куки, хост, User-Agent и FunPay-Client у всех запросов программы одни, плагин их не меняет
-                if kl == "cookie" || kl == "host" || kl == "user-agent" || kl == "funpay-client" || kl.starts_with("sec-") {
+                if kl == "cookie"
+                    || kl == "host"
+                    || kl == "user-agent"
+                    || kl == "funpay-client"
+                    || kl.starts_with("sec-")
+                {
                     continue;
                 }
                 rb = rb.header(k.as_str(), v.as_str());
@@ -1371,7 +1888,11 @@ impl Fp {
             if (300..400).contains(&status) {
                 if let Some(loc) = resp.headers().get(LOCATION).and_then(|l| l.to_str().ok()) {
                     self.trace_line(&method, &url, Some(status), "перенаправление");
-                    url = if loc.starts_with("http") { loc.to_string() } else { parse::abs_url(loc) };
+                    url = if loc.starts_with("http") {
+                        loc.to_string()
+                    } else {
+                        parse::abs_url(loc)
+                    };
                     method = "GET".into();
                     body = None;
                     continue;
@@ -1427,15 +1948,38 @@ impl Fp {
             if skip.iter().any(|g| g == &game) {
                 continue;
             }
-            let mut form = vec![("game_id".to_string(), game.clone()), ("node_id".to_string(), nodes[0].clone())];
+            let mut form = vec![
+                ("game_id".to_string(), game.clone()),
+                ("node_id".to_string(), nodes[0].clone()),
+            ];
             for n in &nodes {
                 form.push(("node_ids[]".to_string(), n.clone()));
             }
-            let mut res = self.request(true, "https://funpay.com/lots/raise", Body::Form(form), true)?;
+            let mut res = self.request(
+                true,
+                "https://funpay.com/lots/raise",
+                Body::Form(form),
+                true,
+            )?;
             let mut v: serde_json::Value = serde_json::from_str(&res.text).unwrap_or_default();
             // FunPay просит выбрать разделы: берём их из окна и повторяем
-            if v.get("modal").is_some() || (v.get("url").and_then(|u| u.as_str()).map(|u| !u.is_empty()).unwrap_or(false) && !json_err(&v)) {
-                let init = self.request(true, "https://funpay.com/lots/raise", Body::Form(vec![("game_id".into(), game.clone()), ("node_id".into(), nodes[0].clone())]), true)?;
+            if v.get("modal").is_some()
+                || (v
+                    .get("url")
+                    .and_then(|u| u.as_str())
+                    .map(|u| !u.is_empty())
+                    .unwrap_or(false)
+                    && !json_err(&v))
+            {
+                let init = self.request(
+                    true,
+                    "https://funpay.com/lots/raise",
+                    Body::Form(vec![
+                        ("game_id".into(), game.clone()),
+                        ("node_id".into(), nodes[0].clone()),
+                    ]),
+                    true,
+                )?;
                 let iv: serde_json::Value = serde_json::from_str(&init.text).unwrap_or_default();
                 let modal = iv.get("modal").and_then(|m| m.as_str()).unwrap_or("");
                 // Только галочки разделов. Раньше брались все value="число" из окна, и в node_id
@@ -1448,30 +1992,65 @@ impl Fp {
                     .collect();
                 // игра и раздел из окна (data-game / data-node), как у кнопки FunPay
                 let box_tag = RE_RAISE_BOX.find(modal).map(|m| m.as_str()).unwrap_or("");
-                let m_game = RE_DATA_GAME.captures(box_tag).map(|c| c[1].to_string()).unwrap_or_else(|| game.clone());
-                let m_node = RE_DATA_NODE.captures(box_tag).map(|c| c[1].to_string()).unwrap_or_else(|| nodes[0].clone());
+                let m_game = RE_DATA_GAME
+                    .captures(box_tag)
+                    .map(|c| c[1].to_string())
+                    .unwrap_or_else(|| game.clone());
+                let m_node = RE_DATA_NODE
+                    .captures(box_tag)
+                    .map(|c| c[1].to_string())
+                    .unwrap_or_else(|| nodes[0].clone());
                 if !ids.is_empty() {
-                    let mut form = vec![("game_id".to_string(), m_game), ("node_id".to_string(), m_node)];
+                    let mut form = vec![
+                        ("game_id".to_string(), m_game),
+                        ("node_id".to_string(), m_node),
+                    ];
                     for n in &ids {
                         form.push(("node_ids[]".to_string(), n.clone()));
                     }
                     std::thread::sleep(Duration::from_millis(800));
-                    res = self.request(true, "https://funpay.com/lots/raise", Body::Form(form), true)?;
+                    res = self.request(
+                        true,
+                        "https://funpay.com/lots/raise",
+                        Body::Form(form),
+                        true,
+                    )?;
                     v = serde_json::from_str(&res.text).unwrap_or_default();
                 } else {
                     v = iv;
                 }
             }
-            let msg = v.get("msg").and_then(|m| m.as_str()).unwrap_or("").to_string();
+            let msg = v
+                .get("msg")
+                .and_then(|m| m.as_str())
+                .unwrap_or("")
+                .to_string();
             let wait_field = v.get("wait").and_then(|w| w.as_i64()).unwrap_or(0);
             let (status, wait) = if is_wait_message(&msg) {
-                ("wait".to_string(), if wait_field > 0 { wait_field } else { parse_wait_seconds(&msg) })
+                (
+                    "wait".to_string(),
+                    if wait_field > 0 {
+                        wait_field
+                    } else {
+                        parse_wait_seconds(&msg)
+                    },
+                )
             } else if !json_err(&v) && res.status < 400 {
-                ("raised".to_string(), if wait_field > 0 { wait_field } else { 3600 })
+                (
+                    "raised".to_string(),
+                    if wait_field > 0 { wait_field } else { 3600 },
+                )
             } else {
                 ("error".to_string(), 0)
             };
-            out.push(RaiseResult { game, title, nodes, status, wait, msg });
+            out.push(RaiseResult {
+                game,
+                title,
+                nodes,
+                status,
+                wait,
+                msg,
+            });
             std::thread::sleep(Duration::from_millis(1000));
         }
         Ok(out)
@@ -1485,7 +2064,12 @@ impl Fp {
             }
         }
         let uid = self.app.user_id.clone();
-        let r = self.request(false, &format!("https://funpay.com/users/{uid}/"), Body::None, false)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/users/{uid}/"),
+            Body::None,
+            false,
+        )?;
         if r.status >= 400 {
             return Err(format!("Профиль не открылся (HTTP {})", r.status));
         }
@@ -1496,16 +2080,29 @@ impl Fp {
 
     /// Лента событий работает: runner её отдаёт и последнее чтение прошло без ошибок.
     pub fn events_active(&self) -> bool {
-        self.events_on && !self.ev_dead && self.ev_fails == 0 && events_cursor(&self.app.user_id).is_some()
+        self.events_on
+            && !self.ev_dead
+            && self.ev_fails == 0
+            && events_cursor(&self.app.user_id).is_some()
     }
 
     /// Чтение ленты событий (GET /api/events/get), если runner сообщил о новых. Курсор хранится
     /// на диске для каждого аккаунта и сохраняется после обработки страницы; тег events из того
     /// ответа runner уходит дальше только после всех страниц. При ошибке пауза растёт, повтор
     /// с последнего сохранённого курсора. handle получает события заказов одной страницы.
-    pub fn read_events(&mut self, handle: &mut dyn FnMut(&mut Fp, Vec<serde_json::Value>) -> Result<(), String>) {
-        let Some(pending) = self.ev_pending.clone() else { return };
-        if self.ev_dead || self.ev_retry_at.map(|t| Instant::now() < t).unwrap_or(false) {
+    pub fn read_events(
+        &mut self,
+        handle: &mut dyn FnMut(&mut Fp, Vec<serde_json::Value>) -> Result<(), String>,
+    ) {
+        let Some(pending) = self.ev_pending.clone() else {
+            return;
+        };
+        if self.ev_dead
+            || self
+                .ev_retry_at
+                .map(|t| Instant::now() < t)
+                .unwrap_or(false)
+        {
             return;
         }
         let uid = self.app.user_id.clone();
@@ -1533,28 +2130,54 @@ impl Fp {
         if r.status != 200 {
             return Err(format!("HTTP {}", r.status));
         }
-        let v: serde_json::Value = serde_json::from_str(&r.text).map_err(|_| "ответ не JSON".to_string())?;
+        let v: serde_json::Value =
+            serde_json::from_str(&r.text).map_err(|_| "ответ не JSON".to_string())?;
         if v.get("status").and_then(|s| s.as_str()) != Some("SUCCESS") {
             return Err("неуспешный ответ".into());
         }
-        v.get("data").filter(|d| d.get("next_cursor").and_then(|c| c.as_str()).is_some()).cloned().ok_or_else(|| "нет данных".to_string())
+        v.get("data")
+            .filter(|d| d.get("next_cursor").and_then(|c| c.as_str()).is_some())
+            .cloned()
+            .ok_or_else(|| "нет данных".to_string())
     }
 
-    fn read_events_inner(&mut self, uid: &str, handle: &mut dyn FnMut(&mut Fp, Vec<serde_json::Value>) -> Result<(), String>) -> Result<(), String> {
-        const KNOWN: [&str; 5] = ["order.paid", "order.closed", "order.refunded", "order.partially_refunded", "order.reopened"];
+    fn read_events_inner(
+        &mut self,
+        uid: &str,
+        handle: &mut dyn FnMut(&mut Fp, Vec<serde_json::Value>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        const KNOWN: [&str; 5] = [
+            "order.paid",
+            "order.closed",
+            "order.refunded",
+            "order.partially_refunded",
+            "order.reopened",
+        ];
         let mut cursor = match events_cursor(uid) {
             Some(c) => c,
             None => {
                 // первый запуск: лента включается и отдаёт курсор на текущем конце
-                let c = self.events_page(None)?.get("next_cursor").and_then(|c| c.as_str()).unwrap_or("").to_string();
+                let c = self
+                    .events_page(None)?
+                    .get("next_cursor")
+                    .and_then(|c| c.as_str())
+                    .unwrap_or("")
+                    .to_string();
                 set_events_cursor(uid, &c);
                 c
             }
         };
         for _ in 0..50 {
             let d = self.events_page(Some(&cursor))?;
-            let next = d.get("next_cursor").and_then(|c| c.as_str()).unwrap_or("").to_string();
-            if d.get("cursor_expired").and_then(|c| c.as_bool()).unwrap_or(false) {
+            let next = d
+                .get("next_cursor")
+                .and_then(|c| c.as_str())
+                .unwrap_or("")
+                .to_string();
+            if d.get("cursor_expired")
+                .and_then(|c| c.as_bool())
+                .unwrap_or(false)
+            {
                 cursor = next;
                 set_events_cursor(uid, &cursor);
                 continue;
@@ -1564,7 +2187,12 @@ impl Fp {
                 .and_then(|e| e.as_array())
                 .map(|a| {
                     a.iter()
-                        .filter(|e| KNOWN.contains(&e.get("type").and_then(|t| t.as_str()).unwrap_or("")) && e.pointer("/order/order_uid").and_then(|u| u.as_str()).is_some())
+                        .filter(|e| {
+                            KNOWN.contains(&e.get("type").and_then(|t| t.as_str()).unwrap_or(""))
+                                && e.pointer("/order/order_uid")
+                                    .and_then(|u| u.as_str())
+                                    .is_some()
+                        })
                         .cloned()
                         .collect()
                 })
@@ -1583,15 +2211,24 @@ impl Fp {
     }
 
     /// Заказы по номерам через POST /api/orders/get (до 10 за запрос).
-    pub fn orders_api(&mut self, uids: &[String]) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    pub fn orders_api(
+        &mut self,
+        uids: &[String],
+    ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
         let mut out = serde_json::Map::new();
         for chunk in uids.chunks(10) {
             let body = serde_json::json!({ "order_uids": chunk, "include": ["users"] }).to_string();
-            let r = self.request(true, "https://funpay.com/api/orders/get", Body::Json(body), true)?;
+            let r = self.request(
+                true,
+                "https://funpay.com/api/orders/get",
+                Body::Json(body),
+                true,
+            )?;
             if r.status != 200 {
                 return Err(format!("заказы: HTTP {}", r.status));
             }
-            let v: serde_json::Value = serde_json::from_str(&r.text).map_err(|_| "заказы: ответ не JSON".to_string())?;
+            let v: serde_json::Value =
+                serde_json::from_str(&r.text).map_err(|_| "заказы: ответ не JSON".to_string())?;
             if let Some(m) = v.get("data").and_then(|d| d.as_object()) {
                 out.extend(m.clone());
             }
@@ -1601,7 +2238,10 @@ impl Fp {
 
     /// Числовой id чата по имени (users-1-2) из списка чатов, если он известен.
     pub fn chat_id_by_name(&self, name: &str) -> Option<String> {
-        self.node_names.iter().find(|(_, n)| n.as_str() == name).map(|(id, _)| id.clone())
+        self.node_names
+            .iter()
+            .find(|(_, n)| n.as_str() == name)
+            .map(|(id, _)| id.clone())
     }
 
     /// Ищет свой лот по тексту в названии и возвращает его id.
@@ -1611,7 +2251,13 @@ impl Fp {
         for g in &p.groups {
             for o in &g.offers {
                 if o.title.contains(needle) {
-                    if let Some(id) = o.url.split("id=").nth(1).map(|s| s.split('&').next().unwrap_or("").to_string()).filter(|s| !s.is_empty()) {
+                    if let Some(id) = o
+                        .url
+                        .split("id=")
+                        .nth(1)
+                        .map(|s| s.split('&').next().unwrap_or("").to_string())
+                        .filter(|s| !s.is_empty())
+                    {
                         return Some(id);
                     }
                 }
@@ -1623,23 +2269,50 @@ impl Fp {
     /// Удаляет свой лот.
     pub fn delete_offer(&mut self, offer_id: &str) -> Result<(), String> {
         self.ensure_auth(false)?;
-        let r = self.request(false, &format!("https://funpay.com/lots/offerEdit?offer={offer_id}"), Body::None, false)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/lots/offerEdit?offer={offer_id}"),
+            Body::None,
+            false,
+        )?;
         let form = parse::parse_offer_form(&r.text);
-        let csrf = form.iter().find(|(k, _)| k == "csrf_token").map(|x| x.1.clone()).unwrap_or_else(|| self.app.csrf.clone());
-        let body = vec![("csrf_token".to_string(), csrf), ("offer_id".to_string(), offer_id.to_string()), ("deleted".to_string(), "1".to_string())];
-        self.offer_save(body, &format!("https://funpay.com/lots/offerEdit?offer={offer_id}")).map(|_| ())
+        let csrf = form
+            .iter()
+            .find(|(k, _)| k == "csrf_token")
+            .map(|x| x.1.clone())
+            .unwrap_or_else(|| self.app.csrf.clone());
+        let body = vec![
+            ("csrf_token".to_string(), csrf),
+            ("offer_id".to_string(), offer_id.to_string()),
+            ("deleted".to_string(), "1".to_string()),
+        ];
+        self.offer_save(
+            body,
+            &format!("https://funpay.com/lots/offerEdit?offer={offer_id}"),
+        )
+        .map(|_| ())
     }
 
     // ------------------------------------------------------------ мои лоты
 
     /// Продажи новее cutoff, страницу за страницей (не больше max_pages). progress получает число загруженных.
-    pub fn sales_since(&mut self, cutoff: Option<chrono::NaiveDateTime>, max_pages: usize, progress: &mut dyn FnMut(usize)) -> Result<Vec<crate::money::TradeItem>, String> {
+    pub fn sales_since(
+        &mut self,
+        cutoff: Option<chrono::NaiveDateTime>,
+        max_pages: usize,
+        progress: &mut dyn FnMut(usize),
+    ) -> Result<Vec<crate::money::TradeItem>, String> {
         let now = now_msk();
         let mut all = Vec::new();
         let mut cont = String::new();
         for _ in 0..max_pages {
             let (items, next) = self.trade_page(true, "", &cont)?;
-            let older = cutoff.is_some_and(|c| items.iter().filter_map(|t| parse::parse_fp_date(&t.date, now)).any(|d| d < c));
+            let older = cutoff.is_some_and(|c| {
+                items
+                    .iter()
+                    .filter_map(|t| parse::parse_fp_date(&t.date, now))
+                    .any(|d| d < c)
+            });
             all.extend(items);
             progress(all.len());
             if older || next.is_empty() {
@@ -1651,14 +2324,26 @@ impl Fp {
     }
 
     /// Подробности операции из "Финансов", как в окне на сайте: (название, строки, ссылка на внешнюю транзакцию).
-    pub fn transaction_info(&mut self, id: &str) -> Result<(String, Vec<(String, String)>, String), String> {
+    pub fn transaction_info(
+        &mut self,
+        id: &str,
+    ) -> Result<(String, Vec<(String, String)>, String), String> {
         self.ensure_auth(false)?;
-        let r = self.request(false, &format!("https://funpay.com/users/transaction?id={id}"), Body::None, true)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/users/transaction?id={id}"),
+            Body::None,
+            true,
+        )?;
         if r.status >= 400 {
             return Err(format!("FunPay не открыл операцию (HTTP {})", r.status));
         }
-        let v: serde_json::Value = serde_json::from_str(&r.text).map_err(|_| "FunPay ответил не так, как ждали".to_string())?;
-        let html = v.get("html").and_then(|h| h.as_str()).ok_or("В ответе нет данных об операции")?;
+        let v: serde_json::Value = serde_json::from_str(&r.text)
+            .map_err(|_| "FunPay ответил не так, как ждали".to_string())?;
+        let html = v
+            .get("html")
+            .and_then(|h| h.as_str())
+            .ok_or("В ответе нет данных об операции")?;
         Ok(parse::parse_transaction_info(html))
     }
 
@@ -1670,7 +2355,12 @@ impl Fp {
         if r.status >= 400 {
             return Err(format!("Продажи не открылись (HTTP {})", r.status));
         }
-        let mut s = crate::feat5::Stats { balance: parse::parse_main(&r.text).map(|d| d.balance).unwrap_or_default(), ..Default::default() };
+        let mut s = crate::feat5::Stats {
+            balance: parse::parse_main(&r.text)
+                .map(|d| d.balance)
+                .unwrap_or_default(),
+            ..Default::default()
+        };
         let (list, _) = crate::money::parse_trade(&r.text);
         let now = now_msk();
         let mut sums: Vec<(String, f64)> = Vec::new();
@@ -1678,7 +2368,9 @@ impl Fp {
             if t.state == TradeState::Paid {
                 s.paid += 1;
             }
-            let today = parse::parse_fp_date(&t.date, now).map(|d| d.date() == now.date()).unwrap_or(false);
+            let today = parse::parse_fp_date(&t.date, now)
+                .map(|d| d.date() == now.date())
+                .unwrap_or(false);
             if today && t.state != TradeState::Refunded {
                 s.sales += 1;
                 let (v, cur) = parse_amount(&t.price);
@@ -1690,7 +2382,11 @@ impl Fp {
         }
         s.sales_sum = sums
             .iter()
-            .map(|(c, v)| crate::money::fmt_amount(*v, c).trim_start_matches('+').to_string())
+            .map(|(c, v)| {
+                crate::money::fmt_amount(*v, c)
+                    .trim_start_matches('+')
+                    .to_string()
+            })
             .collect::<Vec<_>>()
             .join(", ");
         if lots {
@@ -1704,7 +2400,12 @@ impl Fp {
     pub fn my_lots(&mut self) -> Result<Vec<crate::lots::MyLot>, String> {
         self.ensure_auth(false)?;
         let uid = self.app.user_id.clone();
-        let r = self.request(false, &format!("https://funpay.com/users/{uid}/"), Body::None, false)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/users/{uid}/"),
+            Body::None,
+            false,
+        )?;
         if r.status >= 400 {
             return Err(format!("Профиль не открылся (HTTP {})", r.status));
         }
@@ -1714,7 +2415,12 @@ impl Fp {
     /// Форма лота: offer=ID для своего лота, node=ID для нового в категории.
     pub fn lot_form(&mut self, query: &str) -> Result<crate::lots::Form, String> {
         self.ensure_auth(false)?;
-        let r = self.request(false, &format!("https://funpay.com/lots/offerEdit?{query}"), Body::None, false)?;
+        let r = self.request(
+            false,
+            &format!("https://funpay.com/lots/offerEdit?{query}"),
+            Body::None,
+            false,
+        )?;
         if r.status == 401 || r.status == 403 {
             return Err("FunPay не пустил: войдите в аккаунт заново".into());
         }
@@ -1736,7 +2442,12 @@ impl Fp {
     pub fn lot_set_active(&mut self, id: &str, node: &str, on: bool) -> Result<(), String> {
         let mut f = self.lot_form(&format!("offer={id}"))?;
         f.set("active", if on { "on" } else { "" });
-        if on && f.db_amount == Some(0) && f.get("amount").map(|a| a.value.trim().is_empty() || a.value.trim() == "0").unwrap_or(false) {
+        if on
+            && f.db_amount == Some(0)
+            && f.get("amount")
+                .map(|a| a.value.trim().is_empty() || a.value.trim() == "0")
+                .unwrap_or(false)
+        {
             f.set("amount", "1");
         }
         if f.value("node_id").is_empty() && !node.is_empty() {
@@ -1748,7 +2459,11 @@ impl Fp {
     /// Копия лота в той же категории: пустая форма категории, значения из оригинала.
     pub fn lot_copy(&mut self, id: &str, node: &str) -> Result<(), String> {
         let src = self.lot_form(&format!("offer={id}"))?;
-        let node = if src.value("node_id").is_empty() { node.to_string() } else { src.value("node_id") };
+        let node = if src.value("node_id").is_empty() {
+            node.to_string()
+        } else {
+            src.value("node_id")
+        };
         if node.is_empty() {
             return Err("Не понял, в какой категории лот".into());
         }
@@ -1768,12 +2483,22 @@ impl Fp {
             }
         }
         blank.fields.retain(|f| f.name != "deleted");
-        self.lot_save(&blank, &format!("https://funpay.com/lots/offerEdit?node={node}"))
+        self.lot_save(
+            &blank,
+            &format!("https://funpay.com/lots/offerEdit?node={node}"),
+        )
     }
 
     /// Аватарка со страницы профиля (на главной её иногда нет).
     pub fn profile_avatar(&mut self, user_id: &str) -> Option<String> {
-        let r = self.request(false, &format!("https://funpay.com/users/{user_id}/"), Body::None, false).ok()?;
+        let r = self
+            .request(
+                false,
+                &format!("https://funpay.com/users/{user_id}/"),
+                Body::None,
+                false,
+            )
+            .ok()?;
         parse::parse_profile_avatar(&r.text)
     }
 }
@@ -1789,7 +2514,8 @@ fn net_err(e: reqwest::Error) -> String {
 }
 
 pub fn is_cloudflare(html: &str) -> bool {
-    html.contains("cf-browser-verification") || html.contains("challenge-platform") && !html.contains("data-app-data")
+    html.contains("cf-browser-verification")
+        || html.contains("challenge-platform") && !html.contains("data-app-data")
 }
 
 /// Причина отказа в отправке из ответа runner, None если всё ушло.
@@ -1801,26 +2527,42 @@ fn events_cursor_file() -> std::path::PathBuf {
 fn events_cursor(uid: &str) -> Option<String> {
     let t = std::fs::read_to_string(events_cursor_file()).ok()?;
     let v: serde_json::Value = serde_json::from_str(&t).ok()?;
-    v.get(uid).and_then(|c| c.as_str()).filter(|c| !c.is_empty()).map(|c| c.to_string())
+    v.get(uid)
+        .and_then(|c| c.as_str())
+        .filter(|c| !c.is_empty())
+        .map(|c| c.to_string())
 }
 
 fn set_events_cursor(uid: &str, cursor: &str) {
-    let mut v: serde_json::Value = std::fs::read_to_string(events_cursor_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::json!({}));
+    let mut v: serde_json::Value = std::fs::read_to_string(events_cursor_file())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
     if let Some(o) = v.as_object_mut() {
-        o.insert(uid.to_string(), serde_json::Value::String(cursor.to_string()));
+        o.insert(
+            uid.to_string(),
+            serde_json::Value::String(cursor.to_string()),
+        );
     }
     let _ = std::fs::write(events_cursor_file(), v.to_string());
 }
 
 fn url_enc(s: &str) -> String {
     s.bytes()
-        .map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
         .collect()
 }
 
 /// Каталог: раздел лотов -> игра. Хранится в файле, обновляется раз в сутки,
 /// а если нужного раздела в нём нет, сразу, но не чаще раза в час.
-static CATALOG: std::sync::Mutex<Option<(i64, std::collections::HashMap<String, String>)>> = std::sync::Mutex::new(None);
+static CATALOG: std::sync::Mutex<Option<(i64, std::collections::HashMap<String, String>)>> =
+    std::sync::Mutex::new(None);
 
 fn catalog_file() -> std::path::PathBuf {
     crate::config::dir().join("catalog_lots.json")
@@ -1833,7 +2575,15 @@ fn catalog_map(fp: &mut Fp, missing: bool) -> std::collections::HashMap<String, 
         if let Ok(t) = std::fs::read_to_string(catalog_file()) {
             if let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) {
                 let at = v.get("at").and_then(|a| a.as_i64()).unwrap_or(0);
-                let map = v.get("map").and_then(|m| m.as_object()).map(|m| m.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect()).unwrap_or_default();
+                let map = v
+                    .get("map")
+                    .and_then(|m| m.as_object())
+                    .map(|m| {
+                        m.iter()
+                            .map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 *g = Some((at, map));
             }
         }
@@ -1862,17 +2612,38 @@ fn catalog_map(fp: &mut Fp, missing: bool) -> std::collections::HashMap<String, 
 }
 
 fn load_catalog(fp: &mut Fp) -> Result<std::collections::HashMap<String, String>, String> {
-    let r = fp.request(false, "https://funpay.com/api/catalog/get", Body::None, true)?;
+    let r = fp.request(
+        false,
+        "https://funpay.com/api/catalog/get",
+        Body::None,
+        true,
+    )?;
     if r.status >= 400 {
         return Err(format!("HTTP {}", r.status));
     }
-    let v: serde_json::Value = serde_json::from_str(&r.text).map_err(|_| "ответ не JSON".to_string())?;
-    let games = v.pointer("/data/games").and_then(|g| g.as_array()).ok_or("нет списка игр")?;
+    let v: serde_json::Value =
+        serde_json::from_str(&r.text).map_err(|_| "ответ не JSON".to_string())?;
+    let games = v
+        .pointer("/data/games")
+        .and_then(|g| g.as_array())
+        .ok_or("нет списка игр")?;
     let mut map = std::collections::HashMap::new();
-    let id = |x: Option<&serde_json::Value>| x.map(|i| i.as_str().map(|s| s.to_string()).unwrap_or_else(|| i.to_string())).unwrap_or_default();
+    let id = |x: Option<&serde_json::Value>| {
+        x.map(|i| {
+            i.as_str()
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| i.to_string())
+        })
+        .unwrap_or_default()
+    };
     for g in games {
         let gid = id(g.get("game_id"));
-        for sec in g.get("sections").and_then(|s| s.as_array()).into_iter().flatten() {
+        for sec in g
+            .get("sections")
+            .and_then(|s| s.as_array())
+            .into_iter()
+            .flatten()
+        {
             if sec.get("type_id").and_then(|t| t.as_str()) == Some("lot") {
                 map.insert(id(sec.get("local_id")), gid.clone());
             }
@@ -1891,23 +2662,41 @@ pub fn runner_send_error(v: &serde_json::Value) -> Option<String> {
             let s = match e {
                 serde_json::Value::String(s) => s.trim().to_string(),
                 serde_json::Value::Bool(true) => "FunPay не принял сообщение".into(),
-                serde_json::Value::Number(n) if n.as_i64() != Some(0) => "FunPay не принял сообщение".into(),
+                serde_json::Value::Number(n) if n.as_i64() != Some(0) => {
+                    "FunPay не принял сообщение".into()
+                }
                 _ => String::new(),
             };
             if !s.is_empty() && s != "null" && s != "false" && s != "0" {
-                return Some(if s == "true" || s == "1" { "FunPay не принял сообщение".into() } else { s });
+                return Some(if s == "true" || s == "1" {
+                    "FunPay не принял сообщение".into()
+                } else {
+                    s
+                });
             }
         }
         // вместо сообщения FunPay прислал ссылку (вход, проверка): сообщение не ушло
-        if o.get("url").and_then(|u| u.as_str()).map(|u| !u.trim().is_empty()).unwrap_or(false) {
+        if o.get("url")
+            .and_then(|u| u.as_str())
+            .map(|u| !u.trim().is_empty())
+            .unwrap_or(false)
+        {
             return Some("FunPay не принял сообщение".into());
         }
         return None;
     }
     if error_flag(v) {
-        return Some(v.get("msg").and_then(|m| m.as_str()).unwrap_or("FunPay не принял сообщение").to_string());
+        return Some(
+            v.get("msg")
+                .and_then(|m| m.as_str())
+                .unwrap_or("FunPay не принял сообщение")
+                .to_string(),
+        );
     }
-    if matches!(resp, Some(serde_json::Value::Null) | Some(serde_json::Value::Bool(false))) {
+    if matches!(
+        resp,
+        Some(serde_json::Value::Null) | Some(serde_json::Value::Bool(false))
+    ) {
         return Some("FunPay не принял сообщение".into());
     }
     None
@@ -1926,6 +2715,7 @@ mod tests {
     fn plugin_url_guard() {
         assert!(is_funpay_url("https://funpay.com/lots/raise"));
         assert!(is_funpay_url("https://sfunpay.funpay.com/x"));
+        assert!(!is_funpay_url("http://funpay.com/lots/raise"));
         assert!(!is_funpay_url("https://funpay.com.evil.ru/"));
         assert!(!is_funpay_url("https://evil.ru/?funpay.com"));
         assert!(!is_funpay_url("https://evil.ru@funpay.com.x/"));
@@ -1952,23 +2742,35 @@ mod tests {
         assert_eq!(clean_key(k), k);
         assert_eq!(clean_key(&format!("  \"{k}\"; ")), k);
         assert_eq!(clean_key(&format!("golden_key={k}")), k);
-        assert_eq!(clean_key(&format!("PHPSESSID=zz; golden_key={k}; cookie_prefs=1")), k);
+        assert_eq!(
+            clean_key(&format!("PHPSESSID=zz; golden_key={k}; cookie_prefs=1")),
+            k
+        );
         assert_eq!(clean_key(&format!("\"golden_key\": \"{k}\"")), k);
     }
 
     #[test]
     fn send_errors() {
-        let ok: serde_json::Value = serde_json::from_str(r#"{"objects":[],"response":{"error":null}}"#).unwrap();
+        let ok: serde_json::Value =
+            serde_json::from_str(r#"{"objects":[],"response":{"error":null}}"#).unwrap();
         assert_eq!(runner_send_error(&ok), None);
-        let e: serde_json::Value = serde_json::from_str(r#"{"response":{"error":"Вы пока что не можете писать в этот чат."}}"#).unwrap();
-        assert_eq!(runner_send_error(&e).unwrap(), "Вы пока что не можете писать в этот чат.");
+        let e: serde_json::Value = serde_json::from_str(
+            r#"{"response":{"error":"Вы пока что не можете писать в этот чат."}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            runner_send_error(&e).unwrap(),
+            "Вы пока что не можете писать в этот чат."
+        );
         let f: serde_json::Value = serde_json::from_str(r#"{"response":false}"#).unwrap();
         assert!(runner_send_error(&f).is_some());
     }
 
     #[test]
     fn send_errors_review() {
-        let u: serde_json::Value = serde_json::from_str(r#"{"response":{"url":"https://funpay.com/account/login"}}"#).unwrap();
+        let u: serde_json::Value =
+            serde_json::from_str(r#"{"response":{"url":"https://funpay.com/account/login"}}"#)
+                .unwrap();
         assert!(runner_send_error(&u).is_some());
         let n: serde_json::Value = serde_json::from_str(r#"{"error":1,"msg":"csrf"}"#).unwrap();
         assert!(runner_send_error(&n).is_some());
@@ -2005,10 +2807,15 @@ mod tests {
 
     #[test]
     fn chat_panel_parse() {
-        let (n, u) = parse::parse_chat_panel(r#"<div class="param-item"><h5>Покупатель смотрит</h5><div><a href="https://funpay.com/lots/offer?id=123">Аккаунт с ранговым доступом</a></div></div>"#);
+        let (n, u) = parse::parse_chat_panel(
+            r#"<div class="param-item"><h5>Покупатель смотрит</h5><div><a href="https://funpay.com/lots/offer?id=123">Аккаунт с ранговым доступом</a></div></div>"#,
+        );
         assert_eq!(n, "Аккаунт с ранговым доступом");
         assert!(u.ends_with("id=123"));
-        assert_eq!(parse::parse_chat_panel("<div></div>"), (String::new(), String::new()));
+        assert_eq!(
+            parse::parse_chat_panel("<div></div>"),
+            (String::new(), String::new())
+        );
     }
 
     #[test]
@@ -2042,7 +2849,13 @@ mod live {
         let first = msgs[0].id;
         let (older, _, _) = fp.history("flood", Some(first), &mut ctx).expect("older");
         assert!(older.iter().all(|m| m.id < first));
-        println!("ok: {} msgs, {} older, last: {} {:?}", msgs.len(), older.len(), msgs.last().unwrap().author, msgs.last().unwrap().ts);
+        println!(
+            "ok: {} msgs, {} older, last: {} {:?}",
+            msgs.len(),
+            older.len(),
+            msgs.last().unwrap().author,
+            msgs.last().unwrap().ts
+        );
     }
 
     #[test]
@@ -2050,9 +2863,18 @@ mod live {
     fn live_gchat_fetch() {
         let g = crate::gchat::GChat::new();
         let list = g.fetch(0).expect("fetch");
-        println!("gchat: {} msgs; cfg active={}", list.len(), g.config().active);
+        println!(
+            "gchat: {} msgs; cfg active={}",
+            list.len(),
+            g.config().active
+        );
         if let Some(m) = list.last() {
-            println!("{} {} {}", m.nick, m.ts, m.text.chars().take(40).collect::<String>());
+            println!(
+                "{} {} {}",
+                m.nick,
+                m.ts,
+                m.text.chars().take(40).collect::<String>()
+            );
         }
     }
 }

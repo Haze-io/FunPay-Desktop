@@ -110,7 +110,7 @@ export component LoginView inherits Rectangle {
                     alignment: center;
                     PrimaryButton {
                         width: 260px;
-                        text: "Войти через браузер";
+                        text: St.linux-platform ? "Войти по Golden Key" : "Войти через браузер";
                         busy: St.login-busy;
                         TourMark { tid: "login"; }
                         clicked => {
@@ -120,7 +120,7 @@ export component LoginView inherits Rectangle {
                     }
                 }
                 if !St.webview-ok: Text {
-                    text: "В системе нет Microsoft Edge WebView2, поэтому вход через браузер не сработает. Установите его или войдите по ключу.";
+                    text: St.linux-platform ? "На Linux вход через встроенный браузер отключён. Войдите по Golden Key." : "В системе нет Microsoft Edge WebView2, поэтому вход через браузер не сработает. Установите его или войдите по ключу.";
                     color: Theme.muted;
                     font-size: 12px;
                     wrap: word-wrap;
@@ -544,8 +544,8 @@ export component SettingsView inherits Rectangle {
                     Rectangle { height: 1px; background: Theme.line; }
                     SettingRow {
                         icon: @image-url("icons/notifications.svg");
-                        title: "Уведомления";
-                        hint: "Всплывающие окна о новых сообщениях";
+                        title: "Системные уведомления";
+                        hint: "Уведомления о новых сообщениях";
                         checked: St.notifications;
                         toggled(v) => { Api.set-notifications(v); }
                     }
@@ -591,10 +591,10 @@ export component SettingsView inherits Rectangle {
                         checked: St.keep-background;
                         toggled(v) => { St.keep-background = v; Api.set-keep-background(v); }
                     }
-                    if St.tray-ok: SettingRow {
+                    SettingRow {
                         icon: @image-url("icons/login.svg");
-                        title: "Запускать вместе с Windows";
-                        hint: "Сразу в фоне, окно не открывается";
+                        title: "Запускать при входе в систему";
+                        hint: St.tray-ok ? "Запускать в фоне" : "Запускать приложение при входе в систему";
                         checked: St.autostart;
                         toggled(v) => { St.autostart = v; Api.set-autostart(v); }
                     }
@@ -633,14 +633,14 @@ export component SettingsView inherits Rectangle {
                         clicked => { Api.open-themes(); }
                     }
                     Rectangle { height: 1px; background: Theme.line; }
-                    SettingRow {
+                    if St.upd-supported: SettingRow {
                         icon: @image-url("icons/system_update.svg");
                         title: "Обновляться автоматически";
                         hint: St.upd-status != "" ? St.upd-status : "Новые версии с GitHub ставятся сами, без ручного скачивания";
                         checked: St.auto-update;
                         toggled(v) => { St.auto-update = v; Api.set-auto-update(v); }
                     }
-                    if St.upd-ready: HorizontalLayout {
+                    if St.upd-supported && St.upd-ready: HorizontalLayout {
                         padding-left: 20px;
                         padding-right: 20px;
                         padding-bottom: 8px;
@@ -649,7 +649,7 @@ export component SettingsView inherits Rectangle {
                             clicked => { Api.upd-restart(); }
                         }
                     }
-                    if !St.upd-ready: SettingRow {
+                    if St.upd-supported && !St.upd-ready: SettingRow {
                         icon: @image-url("icons/refresh.svg");
                         title: St.upd-busy ? "Проверяю…" : "Проверить обновления";
                         has-toggle: false;
@@ -677,7 +677,7 @@ export component SettingsView inherits Rectangle {
                     }
                     Contacts { }
                     Text {
-                        text: "FunPay Tools для Windows " + St.version;
+                        text: "FunPay Tools " + St.version;
                         color: Theme.faint;
                         font-size: 12px;
                         horizontal-alignment: center;

@@ -36,7 +36,12 @@ fn hex(c: &str) -> Option<Color> {
     let v = u32::from_str_radix(h, 16).ok()?;
     match h.len() {
         6 => Some(Color::from_rgb_u8((v >> 16) as u8, (v >> 8) as u8, v as u8)),
-        8 => Some(Color::from_argb_u8(v as u8, (v >> 24) as u8, (v >> 16) as u8, (v >> 8) as u8)),
+        8 => Some(Color::from_argb_u8(
+            v as u8,
+            (v >> 24) as u8,
+            (v >> 16) as u8,
+            (v >> 8) as u8,
+        )),
         _ => None,
     }
 }
@@ -50,7 +55,12 @@ fn st(v: &Value, k: &str) -> String {
 }
 
 fn num(v: &Value, k: &str) -> f32 {
-    v.get(k).and_then(|x| x.as_f64().or_else(|| x.as_str().and_then(|s| s.parse().ok()))).unwrap_or(0.0) as f32
+    v.get(k)
+        .and_then(|x| {
+            x.as_f64()
+                .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+        })
+        .unwrap_or(0.0) as f32
 }
 
 impl Ui {
@@ -79,7 +89,15 @@ impl Ui {
 
     /// После входа: запускаем включённые плагины.
     pub fn start_plugins(&mut self) {
-        let on: Vec<String> = self.cfg.lock().unwrap().plugins_on.iter().filter(|(_, v)| **v).map(|(k, _)| k.clone()).collect();
+        let on: Vec<String> = self
+            .cfg
+            .lock()
+            .unwrap()
+            .plugins_on
+            .iter()
+            .filter(|(_, v)| **v)
+            .map(|(k, _)| k.clone())
+            .collect();
         let known: Vec<String> = plugins::list().into_iter().map(|m| m.id).collect();
         for id in on {
             if known.contains(&id) {
@@ -128,7 +146,9 @@ impl Ui {
     }
 
     pub fn plugin_open(&mut self, id: String) {
-        let Some(m) = plugins::list().into_iter().find(|m| m.id == id) else { return };
+        let Some(m) = plugins::list().into_iter().find(|m| m.id == id) else {
+            return;
+        };
         self.ext.plugin_open = id.clone();
         let logs = plugins::logs(&id).join("\n");
         let on = plugins::is_running(&id);
@@ -182,7 +202,8 @@ impl Ui {
             let m = s.get_plugin_ui();
             for i in 0..m.row_count() {
                 let Some(mut r) = m.row_data(i) else { continue };
-                if r.key.as_str() == key && r.kind.as_str() != "input" && r.value.as_str() != value {
+                if r.key.as_str() == key && r.kind.as_str() != "input" && r.value.as_str() != value
+                {
                     r.value = value.clone().into();
                     m.set_row_data(i, r);
                 } else if r.kind.as_str() == "row" {
@@ -236,7 +257,9 @@ impl Ui {
         if self.ext.plugin_open != id {
             return;
         }
-        let cur = self.st(|s| s.get_plugin_logs().to_string()).unwrap_or_default();
+        let cur = self
+            .st(|s| s.get_plugin_logs().to_string())
+            .unwrap_or_default();
         let mut lines: Vec<&str> = cur.lines().collect();
         lines.push(&line);
         let start = lines.len().saturating_sub(120);
@@ -255,7 +278,11 @@ impl Ui {
             let _ = tx.send(0);
             return;
         }
-        let name = plugins::list().into_iter().find(|m| m.id == id).map(|m| m.name).unwrap_or(id);
+        let name = plugins::list()
+            .into_iter()
+            .find(|m| m.id == id)
+            .map(|m| m.name)
+            .unwrap_or(id);
         self.ext.plugin_ask_tx = Some(tx);
         self.st(|s| {
             s.set_plugin_ask_name(name.into());
@@ -271,12 +298,21 @@ impl Ui {
     }
 
     pub fn plugin_install_file(&mut self) {
-        let Some(path) = rfd::FileDialog::new().set_title("Файл плагина").add_filter("Плагин FunPay Tools", &["js"]).pick_file() else { return };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Файл плагина")
+            .add_filter("Плагин FunPay Tools", &["js"])
+            .pick_file()
+        else {
+            return;
+        };
         let Ok(code) = std::fs::read_to_string(&path) else {
             self.toast("Не удалось прочитать файл");
             return;
         };
-        let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let stem = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
         match plugins::install(&code, &stem) {
             Ok(id) => {
                 self.rebuild_plugins();
@@ -359,7 +395,14 @@ impl Ui {
         }
         let kind = st(v, "type").to_lowercase();
         let key = st(v, "stateKey");
-        let value = state.get(&key).map(|x| x.as_str().map(String::from).unwrap_or_else(|| x.to_string())).unwrap_or_default();
+        let value = state
+            .get(&key)
+            .map(|x| {
+                x.as_str()
+                    .map(String::from)
+                    .unwrap_or_else(|| x.to_string())
+            })
+            .unwrap_or_default();
         let color = hex(&st(v, "color"));
         let mut row = PUiRow {
             kind: kind.clone().into(),
@@ -374,9 +417,16 @@ impl Ui {
             size: num(v, "fontSize").max(num(v, "size")),
             has_color: color.is_some(),
             color: color.unwrap_or_default(),
-            single: v.get("singleLine").and_then(|b| b.as_bool()).unwrap_or(true),
+            single: v
+                .get("singleLine")
+                .and_then(|b| b.as_bool())
+                .unwrap_or(true),
             min: num(v, "min"),
-            max: if num(v, "max") > num(v, "min") { num(v, "max") } else { num(v, "min") + 100.0 },
+            max: if num(v, "max") > num(v, "min") {
+                num(v, "max")
+            } else {
+                num(v, "min") + 100.0
+            },
             options: model(vec![]),
             height: num(v, "height"),
             radius: num(v, "radius"),
@@ -393,18 +443,29 @@ impl Ui {
             "card" => {
                 // карточка внутри карточки просто продолжает её
                 if !in_card {
-                    out.push(PUiRow { kind: "cardbreak".into(), ..Default::default() });
+                    out.push(PUiRow {
+                        kind: "cardbreak".into(),
+                        ..Default::default()
+                    });
                 }
                 if let Some(c) = v.get("children") {
                     self.flatten_ui(c, state, true, out);
                 }
                 if !in_card {
-                    out.push(PUiRow { kind: "cardbreak".into(), ..Default::default() });
+                    out.push(PUiRow {
+                        kind: "cardbreak".into(),
+                        ..Default::default()
+                    });
                 }
             }
             "row" => {
                 let mut cells = Vec::new();
-                for c in v.get("children").and_then(|c| c.as_array()).cloned().unwrap_or_default() {
+                for c in v
+                    .get("children")
+                    .and_then(|c| c.as_array())
+                    .cloned()
+                    .unwrap_or_default()
+                {
                     let ck = st(&c, "type").to_lowercase();
                     if !matches!(ck.as_str(), "text" | "button" | "switch" | "checkbox") {
                         continue;
@@ -414,7 +475,11 @@ impl Ui {
                     cells.push(PCell {
                         kind: ck.into(),
                         text: st(&c, "text").into(),
-                        value: state.get(&key).and_then(|x| x.as_str()).unwrap_or("").into(),
+                        value: state
+                            .get(&key)
+                            .and_then(|x| x.as_str())
+                            .unwrap_or("")
+                            .into(),
                         key: key.into(),
                         click: st(&c, "onClick").into(),
                         change: st(&c, "onChange").into(),
@@ -434,7 +499,17 @@ impl Ui {
                 let opts: Vec<SharedString> = v
                     .get("options")
                     .and_then(|o| o.as_array())
-                    .map(|a| a.iter().map(|x| SharedString::from(x.as_str().map(String::from).unwrap_or_else(|| x.to_string()))).collect())
+                    .map(|a| {
+                        a.iter()
+                            .map(|x| {
+                                SharedString::from(
+                                    x.as_str()
+                                        .map(String::from)
+                                        .unwrap_or_else(|| x.to_string()),
+                                )
+                            })
+                            .collect()
+                    })
                     .unwrap_or_default();
                 row.options = model(opts);
                 if value.is_empty() {
@@ -454,7 +529,8 @@ impl Ui {
                     out.push(row);
                 }
             }
-            "text" | "button" | "switch" | "checkbox" | "input" | "slider" | "divider" | "spacer" => {
+            "text" | "button" | "switch" | "checkbox" | "input" | "slider" | "divider"
+            | "spacer" => {
                 if kind == "input" && row.text.is_empty() {
                     row.text = st(v, "placeholder").into();
                 }
@@ -468,7 +544,12 @@ impl Ui {
         if !self.ext.plugin_open.is_empty() && self.ext.plugin_img_keys.iter().any(|k| k == key) {
             self.rebuild_plugin_ui();
         }
-        if self.ext.cat_plugins.iter().any(|p| crate::imgcache::key(THUMB, &p.image) == key) {
+        if self
+            .ext
+            .cat_plugins
+            .iter()
+            .any(|p| crate::imgcache::key(THUMB, &p.image) == key)
+        {
             self.rebuild_catalog();
         }
     }
@@ -481,7 +562,11 @@ impl Ui {
             s.set_cat_tab(tab);
             s.set_cat_error("".into());
         });
-        let need = if tab == 0 { self.ext.cat_plugins.is_empty() } else { self.ext.cat_packs.is_empty() };
+        let need = if tab == 0 {
+            self.ext.cat_plugins.is_empty()
+        } else {
+            self.ext.cat_packs.is_empty()
+        };
         if !need {
             self.rebuild_catalog();
             return;
@@ -497,12 +582,18 @@ impl Ui {
                     .filter(|r| r.status().is_success())
                     .and_then(|r| r.text().ok())
                     .and_then(|t| serde_json::from_str::<Value>(&t).ok());
-                let list: Option<Vec<CatEntry>> = res.and_then(|v| v.as_array().cloned()).map(|a| {
-                    a.iter()
-                        .map(|x| CatEntry { name: st(x, "name"), description: st(x, "description"), image: st(x, "imageUrl"), url: st(x, "pluginUrl") })
-                        .filter(|x| !x.url.is_empty())
-                        .collect()
-                });
+                let list: Option<Vec<CatEntry>> =
+                    res.and_then(|v| v.as_array().cloned()).map(|a| {
+                        a.iter()
+                            .map(|x| CatEntry {
+                                name: st(x, "name"),
+                                description: st(x, "description"),
+                                image: st(x, "imageUrl"),
+                                url: st(x, "pluginUrl"),
+                            })
+                            .filter(|x| !x.url.is_empty())
+                            .collect()
+                    });
                 crate::ui::post(move |u| u.pcat_loaded(Some(list), None));
             } else {
                 let res = c
@@ -512,55 +603,75 @@ impl Ui {
                     .filter(|r| r.status().is_success())
                     .and_then(|r| r.text().ok())
                     .and_then(|t| serde_json::from_str::<Value>(&t).ok());
-                let list: Option<Vec<PackEntry>> = res.and_then(|v| v.as_array().cloned()).map(|a| {
-                    a.iter()
-                        .map(|x| {
-                            let data = x.get("pack_data").cloned().unwrap_or(Value::Null);
-                            let data = if let Value::String(s) = &data { serde_json::from_str(s).unwrap_or(Value::Null) } else { data };
-                            PackEntry {
-                                name: st(x, "name"),
-                                author: st(x, "author"),
-                                description: st(x, "description"),
-                                data,
-                                use_tpl: true,
-                                use_reviews: true,
-                                use_review_ask: true,
-                                added: false,
-                            }
-                        })
-                        .collect()
-                });
+                let list: Option<Vec<PackEntry>> =
+                    res.and_then(|v| v.as_array().cloned()).map(|a| {
+                        a.iter()
+                            .map(|x| {
+                                let data = x.get("pack_data").cloned().unwrap_or(Value::Null);
+                                let data = if let Value::String(s) = &data {
+                                    serde_json::from_str(s).unwrap_or(Value::Null)
+                                } else {
+                                    data
+                                };
+                                PackEntry {
+                                    name: st(x, "name"),
+                                    author: st(x, "author"),
+                                    description: st(x, "description"),
+                                    data,
+                                    use_tpl: true,
+                                    use_reviews: true,
+                                    use_review_ask: true,
+                                    added: false,
+                                }
+                            })
+                            .collect()
+                    });
                 crate::ui::post(move |u| u.pcat_loaded(None, Some(list)));
             }
         });
     }
 
-    pub fn pcat_loaded(&mut self, plugins_list: Option<Option<Vec<CatEntry>>>, packs: Option<Option<Vec<PackEntry>>>) {
+    pub fn pcat_loaded(
+        &mut self,
+        plugins_list: Option<Option<Vec<CatEntry>>>,
+        packs: Option<Option<Vec<PackEntry>>>,
+    ) {
         self.st(|s| s.set_cat_loading(false));
         if let Some(p) = plugins_list {
             match p {
                 Some(v) => self.ext.cat_plugins = v,
-                None => self.st(|s| s.set_cat_error("Каталог не загрузился, проверьте интернет".into())).unwrap_or(()),
+                None => self
+                    .st(|s| s.set_cat_error("Каталог не загрузился, проверьте интернет".into()))
+                    .unwrap_or(()),
             }
         }
         if let Some(p) = packs {
             match p {
                 Some(v) => self.ext.cat_packs = v,
-                None => self.st(|s| s.set_cat_error("Каталог не загрузился, проверьте интернет".into())).unwrap_or(()),
+                None => self
+                    .st(|s| s.set_cat_error("Каталог не загрузился, проверьте интернет".into()))
+                    .unwrap_or(()),
             }
         }
         self.rebuild_catalog();
     }
 
     pub fn rebuild_catalog(&mut self) {
-        let installed: Vec<String> = plugins::list().into_iter().map(|m| m.name.to_lowercase()).collect();
+        let installed: Vec<String> = plugins::list()
+            .into_iter()
+            .map(|m| m.name.to_lowercase())
+            .collect();
         let list = self.ext.cat_plugins.clone();
         let busy = self.ext.cat_busy - 1;
         let rows: Vec<CatPlugin> = list
             .iter()
             .enumerate()
             .map(|(i, p)| {
-                let im = if p.image.is_empty() { None } else { self.img(&p.image, THUMB).1 };
+                let im = if p.image.is_empty() {
+                    None
+                } else {
+                    self.img(&p.image, THUMB).1
+                };
                 CatPlugin {
                     idx: i as i32,
                     name: p.name.clone().into(),
@@ -582,9 +693,22 @@ impl Ui {
                 name: p.name.clone().into(),
                 author: p.author.clone().into(),
                 description: p.description.clone().into(),
-                tpl_count: p.data.get("templates").and_then(|t| t.as_array()).map(|a| a.len()).unwrap_or(0) as i32,
-                has_reviews: p.data.get("review_reply_settings").map(|v| v.is_object()).unwrap_or(false),
-                has_review_ask: p.data.get("order_confirm_settings").map(|v| v.is_object()).unwrap_or(false),
+                tpl_count: p
+                    .data
+                    .get("templates")
+                    .and_then(|t| t.as_array())
+                    .map(|a| a.len())
+                    .unwrap_or(0) as i32,
+                has_reviews: p
+                    .data
+                    .get("review_reply_settings")
+                    .map(|v| v.is_object())
+                    .unwrap_or(false),
+                has_review_ask: p
+                    .data
+                    .get("order_confirm_settings")
+                    .map(|v| v.is_object())
+                    .unwrap_or(false),
                 use_tpl: p.use_tpl,
                 use_reviews: p.use_reviews,
                 use_review_ask: p.use_review_ask,
@@ -598,19 +722,29 @@ impl Ui {
     }
 
     pub fn cat_install(&mut self, idx: i32) {
-        let Some(p) = self.ext.cat_plugins.get(idx.max(0) as usize).cloned() else { return };
+        let Some(p) = self.ext.cat_plugins.get(idx.max(0) as usize).cloned() else {
+            return;
+        };
         self.ext.cat_busy = idx + 1;
         self.rebuild_catalog();
         std::thread::spawn(move || {
             let c = crate::fp::http_client_follow(30);
-            let code = c.get(&p.url).send().ok().filter(|r| r.status().is_success()).and_then(|r| r.text().ok());
+            let code = c
+                .get(&p.url)
+                .send()
+                .ok()
+                .filter(|r| r.status().is_success())
+                .and_then(|r| r.text().ok());
             crate::ui::post(move |u| {
                 u.ext.cat_busy = 0;
                 match code {
                     Some(code) => match plugins::install(&code, "") {
                         Ok(id) => {
                             u.rebuild_plugins();
-                            u.toast(&format!("Плагин \"{}\" установлен. Включите его в меню плагинов", p.name));
+                            u.toast(&format!(
+                                "Плагин \"{}\" установлен. Включите его в меню плагинов",
+                                p.name
+                            ));
                             let _ = id;
                         }
                         Err(e) => u.toast(&e),
@@ -635,7 +769,9 @@ impl Ui {
 
     /// Добавить выбранное из пака: шаблоны в программу, ответы на отзывы и просьбу отзыва в плагины.
     pub fn cat_pack_add(&mut self, idx: i32) {
-        let Some(p) = self.ext.cat_packs.get(idx.max(0) as usize).cloned() else { return };
+        let Some(p) = self.ext.cat_packs.get(idx.max(0) as usize).cloned() else {
+            return;
+        };
         let mut done = Vec::new();
         if p.use_tpl {
             if let Some(list) = p.data.get("templates").and_then(|t| t.as_array()) {
@@ -644,12 +780,18 @@ impl Ui {
                 for t in list {
                     let name = st(t, "name");
                     let text = st(t, "text");
-                    if text.is_empty() || c.templates.iter().any(|x| x.name == name && x.text == text) {
+                    if text.is_empty()
+                        || c.templates.iter().any(|x| x.name == name && x.text == text)
+                    {
                         continue;
                     }
                     c.templates.push(crate::templates::Template {
                         id: crate::templates::new_id(),
-                        name: if name.is_empty() { text.chars().take(20).collect() } else { name },
+                        name: if name.is_empty() {
+                            text.chars().take(20).collect()
+                        } else {
+                            name
+                        },
                         text,
                         color: String::new(),
                         image: String::new(),
@@ -665,7 +807,11 @@ impl Ui {
             }
         }
         if p.use_reviews {
-            if let Some(r) = p.data.get("review_reply_settings").filter(|v| v.is_object()) {
+            if let Some(r) = p
+                .data
+                .get("review_reply_settings")
+                .filter(|v| v.is_object())
+            {
                 let id = "builtin.reviewreply";
                 let mut s: Value = plugins::storage_get(id, "settings").and_then(|x| serde_json::from_str(&x).ok()).unwrap_or(serde_json::json!({
                     "stars": {"1": true, "2": true, "3": true, "4": true, "5": true},
@@ -676,7 +822,11 @@ impl Ui {
                         s["texts"][k] = v.clone();
                     }
                 }
-                let disabled: Vec<String> = r.get("disabledStars").and_then(|d| d.as_array()).map(|a| a.iter().map(|x| x.to_string()).collect()).unwrap_or_default();
+                let disabled: Vec<String> = r
+                    .get("disabledStars")
+                    .and_then(|d| d.as_array())
+                    .map(|a| a.iter().map(|x| x.to_string()).collect())
+                    .unwrap_or_default();
                 for n in 1..=5 {
                     s["stars"][n.to_string()] = Value::Bool(!disabled.contains(&n.to_string()));
                 }
@@ -687,7 +837,11 @@ impl Ui {
                 if !fallback.is_empty() {
                     s["aiFallback"] = Value::String(fallback);
                 }
-                let style = [st(r, "aiWritingStyle"), st(r, "aiCustomInstruction")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(". ");
+                let style = [st(r, "aiWritingStyle"), st(r, "aiCustomInstruction")]
+                    .into_iter()
+                    .filter(|x| !x.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(". ");
                 if !style.is_empty() {
                     s["aiStyle"] = Value::String(style);
                 }
@@ -699,9 +853,15 @@ impl Ui {
             }
         }
         if p.use_review_ask {
-            if let Some(r) = p.data.get("order_confirm_settings").filter(|v| v.is_object()) {
+            if let Some(r) = p
+                .data
+                .get("order_confirm_settings")
+                .filter(|v| v.is_object())
+            {
                 let id = "builtin.automsg";
-                let mut s: Value = plugins::storage_get(id, "settings").and_then(|x| serde_json::from_str(&x).ok()).unwrap_or(serde_json::json!({}));
+                let mut s: Value = plugins::storage_get(id, "settings")
+                    .and_then(|x| serde_json::from_str(&x).ok())
+                    .unwrap_or(serde_json::json!({}));
                 let text = st(r, "text");
                 if !text.is_empty() {
                     let on = r.get("enabled").and_then(|b| b.as_bool()).unwrap_or(true);

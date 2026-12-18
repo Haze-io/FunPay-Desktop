@@ -28,7 +28,10 @@ pub fn rewrite(text: &str, c: &Ctx) -> Result<String, String> {
         context.push_str(&format!("\nЛот: {}", c.lot_name));
     }
     if !c.last_message.is_empty() {
-        context.push_str(&format!("\nПоследнее сообщение покупателя: {}", c.last_message));
+        context.push_str(&format!(
+            "\nПоследнее сообщение покупателя: {}",
+            c.last_message
+        ));
     }
     let prompt = format!(
         "Ты — ИИ-ассистент, который помогает продавцу на FunPay. Твоя задача — переписать его черновик сообщения, сохранив основной смысл, но сделав его вежливым, профессиональным и четким.\n\n\
@@ -45,7 +48,10 @@ pub fn rewrite(text: &str, c: &Ctx) -> Result<String, String> {
 ПЕРЕПИШИ МОЙ ЧЕРНОВИК, СТРОГО СЛЕДУЯ ВСЕМ ПРАВИЛАМ.\n\
 ГОТОВЫЙ ТЕКСТ:"
     );
-    request("You are a text editing model. Follow user instructions precisely.", &prompt)
+    request(
+        "You are a text editing model. Follow user instructions precisely.",
+        &prompt,
+    )
 }
 
 /// Свободный вопрос к ИИ (для плагинов).
@@ -92,12 +98,19 @@ fn request(system: &str, prompt: &str) -> Result<String, String> {
                     }
                     last_err = "ИИ вернул пустой ответ".into();
                 } else {
-                    crate::log::write(&format!("ИИ: {code} {}", txt.chars().take(200).collect::<String>()));
+                    crate::log::write(&format!(
+                        "ИИ: {code} {}",
+                        txt.chars().take(200).collect::<String>()
+                    ));
                     last_err = format!("ИИ сейчас недоступен ({})", code.as_u16());
                 }
             }
             Err(e) => {
-                last_err = if e.is_timeout() { "ИИ не ответил вовремя".into() } else { "Нет связи с сервером ИИ".into() };
+                last_err = if e.is_timeout() {
+                    "ИИ не ответил вовремя".into()
+                } else {
+                    "Нет связи с сервером ИИ".into()
+                };
             }
         }
         if attempt == 0 {

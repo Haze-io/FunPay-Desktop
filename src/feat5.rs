@@ -24,11 +24,25 @@ impl Ui {
     // ------------------------------------------------------------ прокси
 
     pub fn open_proxy(&mut self, id: String) {
-        let Some(a) = self.cfg.lock().unwrap().accounts.iter().find(|a| a.id == id).cloned() else { return };
+        let Some(a) = self
+            .cfg
+            .lock()
+            .unwrap()
+            .accounts
+            .iter()
+            .find(|a| a.id == id)
+            .cloned()
+        else {
+            return;
+        };
         self.st(|s| {
             s.set_proxy_acc(id.into());
             s.set_proxy_name(a.name.clone().into());
-            s.set_proxy_kind(if a.proxy.is_empty() { 0 } else { proxy::kind_of(&a.proxy) as i32 });
+            s.set_proxy_kind(if a.proxy.is_empty() {
+                0
+            } else {
+                proxy::kind_of(&a.proxy) as i32
+            });
             s.set_proxy_addr(proxy::bare(&a.proxy).into());
             s.set_proxy_strict(a.proxy_strict);
             s.set_proxy_state(0);
@@ -39,7 +53,15 @@ impl Ui {
     }
 
     fn proxy_form(&self) -> Result<(String, bool), String> {
-        let (kind, addr, strict) = self.st(|s| (s.get_proxy_kind(), s.get_proxy_addr().to_string(), s.get_proxy_strict())).unwrap_or_default();
+        let (kind, addr, strict) = self
+            .st(|s| {
+                (
+                    s.get_proxy_kind(),
+                    s.get_proxy_addr().to_string(),
+                    s.get_proxy_strict(),
+                )
+            })
+            .unwrap_or_default();
         Ok((proxy::normalize(kind.max(0) as usize, &addr)?, strict))
     }
 
@@ -93,11 +115,15 @@ impl Ui {
     }
 
     fn set_account_proxy(&mut self, url: String, strict: bool) {
-        let id = self.st(|s| s.get_proxy_acc().to_string()).unwrap_or_default();
+        let id = self
+            .st(|s| s.get_proxy_acc().to_string())
+            .unwrap_or_default();
         let is_current = id == self.me.id;
         {
             let mut c = self.cfg.lock().unwrap();
-            let Some(a) = c.accounts.iter_mut().find(|a| a.id == id) else { return };
+            let Some(a) = c.accounts.iter_mut().find(|a| a.id == id) else {
+                return;
+            };
             a.proxy = url;
             a.proxy_strict = strict;
             c.save();
@@ -117,9 +143,16 @@ impl Ui {
     pub fn sync_desk(&mut self) {
         let (list, top, d, ws) = {
             let c = self.cfg.lock().unwrap();
-            (c.widgets.clone(), c.widgets_top, c.discord.clone(), c.widget_style.clone())
+            (
+                c.widgets.clone(),
+                c.widgets_top,
+                c.discord.clone(),
+                c.widget_style.clone(),
+            )
         };
-        let on: Vec<bool> = (0..widgets::KINDS as i32).map(|k| list.iter().any(|w| w.kind == k)).collect();
+        let on: Vec<bool> = (0..widgets::KINDS as i32)
+            .map(|k| list.iter().any(|w| w.kind == k))
+            .collect();
         self.st(|s| {
             s.set_widget_on(ModelRc::from(Rc::new(VecModel::from(on))));
             s.set_widgets_top(top);
@@ -138,7 +171,10 @@ impl Ui {
         let st = self.cfg.lock().unwrap().widget_style.clone();
         let app = self.app()?;
         let accent = app.global::<Theme>().get_accent();
-        Some((widgets::Look::from(&st, self.dark(), accent), app.window().scale_factor()))
+        Some((
+            widgets::Look::from(&st, self.dark(), accent),
+            app.window().scale_factor(),
+        ))
     }
 
     fn apply_widgets_ex(&mut self, force: bool) {
@@ -151,7 +187,9 @@ impl Ui {
             let c = self.cfg.lock().unwrap();
             (c.widgets.clone(), c.widgets_top)
         };
-        let Some((look, scale)) = self.widget_look() else { return };
+        let Some((look, scale)) = self.widget_look() else {
+            return;
+        };
         widgets::sync(&list, top, look, scale, force);
     }
 
@@ -291,7 +329,13 @@ impl Ui {
             return;
         }
         let c = self.cfg.lock().unwrap();
-        let names: Vec<String> = self.chats.iter().filter(|x| x.unread && !c.muted.contains(&x.id) && !c.archived.contains(&x.id)).map(|x| x.name.clone()).take(3).collect();
+        let names: Vec<String> = self
+            .chats
+            .iter()
+            .filter(|x| x.unread && !c.muted.contains(&x.id) && !c.archived.contains(&x.id))
+            .map(|x| x.name.clone())
+            .take(3)
+            .collect();
         drop(c);
         widgets::update(|d| {
             d.unread = total;
@@ -310,11 +354,18 @@ impl Ui {
             (c.widgets.clone(), c.discord.clone())
         };
         let list: Vec<WidgetCfg> = if WIDGETS_ENABLED { list } else { Vec::new() };
-        let need_sales = list.iter().any(|w| w.kind == 0 || w.kind == 2) || (d.on && d.sales && crate::discord::connected());
+        let need_sales = list.iter().any(|w| w.kind == 0 || w.kind == 2)
+            || (d.on && d.sales && crate::discord::connected());
         let need_lots = list.iter().any(|w| w.kind == 3);
         let key = (crate::fp::now_msk().date(), self.ext.counters_ver);
-        let sales_due = need_sales && self.ext.stats_key != Some(key) && self.ext.stats_pending != Some(key);
-        let lots_due = need_lots && self.ext.lots_at.map(|t| t.elapsed() > std::time::Duration::from_secs(30 * 60)).unwrap_or(true);
+        let sales_due =
+            need_sales && self.ext.stats_key != Some(key) && self.ext.stats_pending != Some(key);
+        let lots_due = need_lots
+            && self
+                .ext
+                .lots_at
+                .map(|t| t.elapsed() > std::time::Duration::from_secs(30 * 60))
+                .unwrap_or(true);
         if sales_due || lots_due {
             self.ext.stats_pending = Some(key);
             if lots_due {
@@ -360,20 +411,38 @@ impl Ui {
             crate::discord::set(None);
             return;
         }
-        let details = if d.nick && !self.me.name.is_empty() { format!("{} на FunPay", self.me.name) } else { "Торгует на FunPay".to_string() };
+        let details = if d.nick && !self.me.name.is_empty() {
+            format!("{} на FunPay", self.me.name)
+        } else {
+            "Торгует на FunPay".to_string()
+        };
         let state = match (d.sales, self.ext.sales_today) {
             (true, Some(0)) => "Сегодня пока без продаж".to_string(),
             (true, Some(n)) => format!("Продаж сегодня: {n}"),
             _ => "Работает в FunPay Tools".to_string(),
         };
-        let mut buttons = vec![("FunPay Tools".to_string(), "https://funpay.tools".to_string())];
+        let mut buttons = vec![(
+            "FunPay Tools".to_string(),
+            "https://funpay.tools".to_string(),
+        )];
         if d.nick && !self.me.id.is_empty() {
-            buttons.insert(0, ("Профиль на FunPay".to_string(), format!("https://funpay.com/users/{}/", self.me.id)));
+            buttons.insert(
+                0,
+                (
+                    "Профиль на FunPay".to_string(),
+                    format!("https://funpay.com/users/{}/", self.me.id),
+                ),
+            );
         }
         if self.ext.rpc_start == 0 {
             self.ext.rpc_start = chrono::Utc::now().timestamp();
         }
-        crate::discord::set(Some(crate::discord::Act { details, state, buttons, start: self.ext.rpc_start }));
+        crate::discord::set(Some(crate::discord::Act {
+            details,
+            state,
+            buttons,
+            start: self.ext.rpc_start,
+        }));
     }
 
     pub fn rpc_status(&mut self, s: String) {
@@ -399,7 +468,13 @@ impl Ui {
         };
         let rows = vec![
             row("builtin.autoraise", "Авто-поднятие", "", true, true),
-            row("builtin.reviewreply", "Авто-ответы на отзывы", "", true, true),
+            row(
+                "builtin.reviewreply",
+                "Авто-ответы на отзывы",
+                "",
+                true,
+                true,
+            ),
             row("builtin.automsg", "Авто-сообщения", "", false, true),
             row("user.greeting", "Приветствие", "", true, false),
             row("user.sniper", "Unique's Sniper", "", false, false),
@@ -472,15 +547,30 @@ impl Ui {
                     added: false,
                 };
                 let packs = vec![
-                    pack("Вежливый продавец", "AlliSighs", "Приветствие, выдача, просьба об отзыве и ответы на все оценки.", json!({
-                        "templates": [{"name": "Привет", "text": "Здравствуйте! Чем могу помочь?"}, {"name": "Выдал", "text": "Готово! Данные выше, проверьте, пожалуйста."}],
-                        "auto_responses": [{"trigger": "!продавец", "response": "Позвал продавца, скоро ответит", "exactMatch": false}],
-                        "review_reply_settings": {"manualTemplates": {"5": "Спасибо, $username! Рад, что всё понравилось", "4": "Спасибо за отзыв!", "1": "Жаль, что так вышло, напишите мне, решим"}, "disabledStars": [1]},
-                        "order_confirm_settings": {"text": "Спасибо за заказ, $username! Буду благодарен за отзыв"},
-                        "greeting_settings": {"text": "Привет, $username! Отвечу в течение пары минут", "cooldownHours": 48}
-                    })),
-                    pack("Ключи Steam", "keys_store24", "Шаблоны для продажи ключей: инструкция по активации, гарантия, замена.", json!({ "templates": [{"name": "Активация", "text": "..."}, {"name": "Гарантия", "text": "..."}] })),
-                    pack("Буст", "vlad_storm", "Сроки, вход в аккаунт, отчёт о прогрессе.", json!({ "templates": [{"name": "Сроки", "text": "..."}], "review_reply_settings": {} })),
+                    pack(
+                        "Вежливый продавец",
+                        "AlliSighs",
+                        "Приветствие, выдача, просьба об отзыве и ответы на все оценки.",
+                        json!({
+                            "templates": [{"name": "Привет", "text": "Здравствуйте! Чем могу помочь?"}, {"name": "Выдал", "text": "Готово! Данные выше, проверьте, пожалуйста."}],
+                            "auto_responses": [{"trigger": "!продавец", "response": "Позвал продавца, скоро ответит", "exactMatch": false}],
+                            "review_reply_settings": {"manualTemplates": {"5": "Спасибо, $username! Рад, что всё понравилось", "4": "Спасибо за отзыв!", "1": "Жаль, что так вышло, напишите мне, решим"}, "disabledStars": [1]},
+                            "order_confirm_settings": {"text": "Спасибо за заказ, $username! Буду благодарен за отзыв"},
+                            "greeting_settings": {"text": "Привет, $username! Отвечу в течение пары минут", "cooldownHours": 48}
+                        }),
+                    ),
+                    pack(
+                        "Ключи Steam",
+                        "keys_store24",
+                        "Шаблоны для продажи ключей: инструкция по активации, гарантия, замена.",
+                        json!({ "templates": [{"name": "Активация", "text": "..."}, {"name": "Гарантия", "text": "..."}] }),
+                    ),
+                    pack(
+                        "Буст",
+                        "vlad_storm",
+                        "Сроки, вход в аккаунт, отчёт о прогрессе.",
+                        json!({ "templates": [{"name": "Сроки", "text": "..."}], "review_reply_settings": {} }),
+                    ),
                 ];
                 self.pcat_loaded(None, Some(Some(packs)));
                 if name == "packs" {
@@ -504,7 +594,9 @@ impl Ui {
             }
             "desk" => {
                 self.st(|s| {
-                    s.set_widget_on(ModelRc::from(Rc::new(VecModel::from(vec![true, true, true, false]))));
+                    s.set_widget_on(ModelRc::from(Rc::new(VecModel::from(vec![
+                        true, true, true, false,
+                    ]))));
                     s.set_rpc_on(true);
                     s.set_rpc_nick(true);
                     s.set_rpc_sales(false);

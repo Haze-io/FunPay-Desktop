@@ -32,7 +32,11 @@ pub struct GConfig {
 
 impl Default for GConfig {
     fn default() -> Self {
-        Self { active: true, display: true, disabled_message: "Общий чат временно выключен.".into() }
+        Self {
+            active: true,
+            display: true,
+            disabled_message: "Общий чат временно выключен.".into(),
+        }
     }
 }
 
@@ -52,13 +56,24 @@ impl GChat {
     }
 
     pub fn call(&self, payload: serde_json::Value) -> Result<(bool, serde_json::Value), String> {
-        self.call_status(payload).map(|(s, v)| ((200..300).contains(&s), v))
+        self.call_status(payload)
+            .map(|(s, v)| ((200..300).contains(&s), v))
     }
 
-    pub fn call_status(&self, payload: serde_json::Value) -> Result<(u16, serde_json::Value), String> {
-        let r = self.http.post(WORKER).json(&payload).send().map_err(|_| "Сеть недоступна, попробуйте ещё раз".to_string())?;
+    pub fn call_status(
+        &self,
+        payload: serde_json::Value,
+    ) -> Result<(u16, serde_json::Value), String> {
+        let r = self
+            .http
+            .post(WORKER)
+            .json(&payload)
+            .send()
+            .map_err(|_| "Сеть недоступна, попробуйте ещё раз".to_string())?;
         let status = r.status().as_u16();
-        let v = r.json::<serde_json::Value>().unwrap_or(serde_json::Value::Null);
+        let v = r
+            .json::<serde_json::Value>()
+            .unwrap_or(serde_json::Value::Null);
         Ok((status, v))
     }
 
@@ -100,7 +115,14 @@ impl GChat {
                 out.push(GMsg {
                     id,
                     ts: o.get("ts").and_then(|x| x.as_i64()).unwrap_or(0),
-                    nick: { let n = s("nick"); if n.is_empty() { "FunPay user".into() } else { n } },
+                    nick: {
+                        let n = s("nick");
+                        if n.is_empty() {
+                            "FunPay user".into()
+                        } else {
+                            n
+                        }
+                    },
                     avatar: s("avatar"),
                     url: s("url"),
                     text: s("text"),
@@ -122,12 +144,24 @@ impl GChat {
     }
 
     pub fn poll(&self, code: &str) -> Option<String> {
-        let (_, v) = self.call(serde_json::json!({ "action": "poll", "code": code })).ok()?;
-        v.get("token").and_then(|t| t.as_str()).filter(|t| !t.is_empty() && *t != "null").map(|t| t.to_string())
+        let (_, v) = self
+            .call(serde_json::json!({ "action": "poll", "code": code }))
+            .ok()?;
+        v.get("token")
+            .and_then(|t| t.as_str())
+            .filter(|t| !t.is_empty() && *t != "null")
+            .map(|t| t.to_string())
     }
 
     /// Err((текст, токен протух))
-    pub fn send(&self, token: &str, nick: &str, avatar: &str, url: &str, text: &str) -> Result<(), (String, bool)> {
+    pub fn send(
+        &self,
+        token: &str,
+        nick: &str,
+        avatar: &str,
+        url: &str,
+        text: &str,
+    ) -> Result<(), (String, bool)> {
         let (status, v) = self
             .call_status(serde_json::json!({
                 "action": "send", "token": token, "nick": nick, "avatar": avatar, "url": url, "text": text
@@ -137,12 +171,20 @@ impl GChat {
             200..=299 if v.get("ok").and_then(|o| o.as_bool()).unwrap_or(true) => Ok(()),
             429 => {
                 let sec = (v.get("wait").and_then(|w| w.as_i64()).unwrap_or(5000) + 999) / 1000;
-                Err((format!("Подождите {sec} сек перед следующим сообщением"), false))
+                Err((
+                    format!("Подождите {sec} сек перед следующим сообщением"),
+                    false,
+                ))
             }
             401 => Err(("Вход истёк, войдите в чат заново".into(), true)),
             403 => Err(("Доступ к общему чату ограничен.".into(), false)),
             s => {
-                let e = v.get("error").and_then(|e| e.as_str()).filter(|e| !e.is_empty()).map(|e| e.to_string()).unwrap_or(format!("ошибка {s}"));
+                let e = v
+                    .get("error")
+                    .and_then(|e| e.as_str())
+                    .filter(|e| !e.is_empty())
+                    .map(|e| e.to_string())
+                    .unwrap_or(format!("ошибка {s}"));
                 Err((format!("Не удалось отправить: {e}"), false))
             }
         }

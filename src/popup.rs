@@ -55,9 +55,19 @@ fn work_area(_main: &crate::AppWindow) -> (i32, i32, i32, i32) {
     }
     #[link(name = "user32")]
     extern "system" {
-        fn SystemParametersInfoW(action: u32, param: u32, pv: *mut core::ffi::c_void, win_ini: u32) -> i32;
+        fn SystemParametersInfoW(
+            action: u32,
+            param: u32,
+            pv: *mut core::ffi::c_void,
+            win_ini: u32,
+        ) -> i32;
     }
-    let mut r = Rect { l: 0, t: 0, r: 1920, b: 1040 };
+    let mut r = Rect {
+        l: 0,
+        t: 0,
+        r: 1920,
+        b: 1040,
+    };
     unsafe {
         SystemParametersInfoW(0x0030, 0, &mut r as *mut Rect as *mut core::ffi::c_void, 0);
     }
@@ -69,11 +79,13 @@ fn work_area(main: &crate::AppWindow) -> (i32, i32, i32, i32) {
     use slint::winit_030::WinitWindowAccessor;
     main.window()
         .with_winit_window(|w| {
-            w.current_monitor().or_else(|| w.primary_monitor()).map(|m| {
-                let p = m.position();
-                let s = m.size();
-                (p.x, p.y, p.x + s.width as i32, p.y + s.height as i32)
-            })
+            w.current_monitor()
+                .or_else(|| w.primary_monitor())
+                .map(|m| {
+                    let p = m.position();
+                    let s = m.size();
+                    (p.x, p.y, p.x + s.width as i32, p.y + s.height as i32)
+                })
         })
         .flatten()
         .unwrap_or((0, 0, 1920, 1080))
@@ -82,21 +94,40 @@ fn work_area(main: &crate::AppWindow) -> (i32, i32, i32, i32) {
 fn layout(main: &crate::AppWindow, corner: i32) {
     let scale = main.window().scale_factor().max(0.5);
     let (l, t, r, b) = work_area(main);
-    let (w, h, gap, m) = ((W * scale) as i32, (H * scale) as i32, (GAP * scale) as i32, (MARGIN * scale) as i32);
+    let (w, h, gap, m) = (
+        (W * scale) as i32,
+        (H * scale) as i32,
+        (GAP * scale) as i32,
+        (MARGIN * scale) as i32,
+    );
     POPS.with(|p| {
         let p = p.borrow();
         // новое ближе всего к углу, старые отъезжают
         for (k, pop) in p.iter().rev().enumerate() {
             let k = k as i32;
-            let x = if corner == 0 || corner == 2 { l + m } else { r - m - w };
-            let y = if corner < 2 { t + m + k * (h + gap) } else { b - m - h - k * (h + gap) };
-            pop.win.window().set_position(slint::PhysicalPosition::new(x, y));
+            let x = if corner == 0 || corner == 2 {
+                l + m
+            } else {
+                r - m - w
+            };
+            let y = if corner < 2 {
+                t + m + k * (h + gap)
+            } else {
+                b - m - h - k * (h + gap)
+            };
+            pop.win
+                .window()
+                .set_position(slint::PhysicalPosition::new(x, y));
         }
     });
 }
 
 fn close_id(id: u64) {
-    let main = MAIN.with(|m| m.borrow().as_ref().and_then(|(w, c)| w.upgrade().map(|a| (a, *c))));
+    let main = MAIN.with(|m| {
+        m.borrow()
+            .as_ref()
+            .and_then(|(w, c)| w.upgrade().map(|a| (a, *c)))
+    });
     let removed = POPS.with(|p| {
         let mut p = p.borrow_mut();
         let before = p.len();
@@ -123,21 +154,25 @@ fn ensure_timer() {
             return;
         }
         let timer = slint::Timer::default();
-        timer.start(slint::TimerMode::Repeated, Duration::from_millis(300), || {
-            let now = Instant::now();
-            let expired: Vec<u64> = POPS.with(|p| {
-                let mut p = p.borrow_mut();
-                for x in p.iter_mut() {
-                    if x.win.get_hovered() {
-                        x.until = now + Duration::from_secs(3);
+        timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(300),
+            || {
+                let now = Instant::now();
+                let expired: Vec<u64> = POPS.with(|p| {
+                    let mut p = p.borrow_mut();
+                    for x in p.iter_mut() {
+                        if x.win.get_hovered() {
+                            x.until = now + Duration::from_secs(3);
+                        }
                     }
+                    p.iter().filter(|x| x.until <= now).map(|x| x.id).collect()
+                });
+                for id in expired {
+                    close_id(id);
                 }
-                p.iter().filter(|x| x.until <= now).map(|x| x.id).collect()
-            });
-            for id in expired {
-                close_id(id);
-            }
-        });
+            },
+        );
         *t.borrow_mut() = Some(timer);
     });
 }
@@ -188,7 +223,13 @@ pub fn show(main: &crate::AppWindow, n: Note, cfg: &PopupCfg, dark: bool, accent
     for o in old {
         close_id(o);
     }
-    POPS.with(|p| p.borrow_mut().push(Pop { win: win.clone_strong(), id, until: Instant::now() + LIFE }));
+    POPS.with(|p| {
+        p.borrow_mut().push(Pop {
+            win: win.clone_strong(),
+            id,
+            until: Instant::now() + LIFE,
+        })
+    });
     layout(main, cfg.corner);
     CREATING.store(true, Ordering::Relaxed);
     let _ = win.show();

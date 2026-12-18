@@ -43,9 +43,15 @@ fn keys() -> &'static Mutex<HashMap<String, String>> {
 }
 
 fn parse_keys(body: &str) -> HashMap<String, String> {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else { return HashMap::new() };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else {
+        return HashMap::new();
+    };
     v.as_object()
-        .map(|o| o.iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect())
+        .map(|o| {
+            o.iter()
+                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -59,17 +65,28 @@ fn now_ms() -> i64 {
 }
 
 fn local_fresh() -> Vec<(String, String, i64)> {
-    let list: Vec<(String, String, i64)> = std::fs::read_to_string(local_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let list: Vec<(String, String, i64)> = std::fs::read_to_string(local_path())
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
     let now = now_ms();
-    list.into_iter().filter(|x| now - x.2 < 24 * 3600 * 1000).collect()
+    list.into_iter()
+        .filter(|x| now - x.2 < 24 * 3600 * 1000)
+        .collect()
 }
 
 pub fn set_local(name: &str, key: &str) {
     let mut list = local_fresh();
     list.retain(|x| x.0 != name);
     list.push((name.to_string(), key.to_string(), now_ms()));
-    let _ = std::fs::write(local_path(), serde_json::to_string(&list).unwrap_or_default());
-    keys().lock().unwrap().insert(name.to_string(), key.to_string());
+    let _ = std::fs::write(
+        local_path(),
+        serde_json::to_string(&list).unwrap_or_default(),
+    );
+    keys()
+        .lock()
+        .unwrap()
+        .insert(name.to_string(), key.to_string());
     if let Some(n) = decode_style(key) {
         map().lock().unwrap().insert(name.to_string(), n);
     }
@@ -80,7 +97,12 @@ pub fn key(name: &str) -> String {
     if let Some(x) = local_fresh().into_iter().find(|x| x.0 == name) {
         return x.1;
     }
-    keys().lock().unwrap().get(name).cloned().unwrap_or_default()
+    keys()
+        .lock()
+        .unwrap()
+        .get(name)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn set_keys(body: &str) {
@@ -119,25 +141,45 @@ fn num(v: &serde_json::Value, d: f32) -> f32 {
 
 pub fn decode_style(s: &str) -> Option<Nick> {
     let b64 = s.strip_prefix("FPT-STYLE-")?;
-    let raw = base64::engine::general_purpose::STANDARD.decode(b64.trim()).ok()?;
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(b64.trim())
+        .ok()?;
     let v: serde_json::Value = serde_json::from_slice(&raw).ok()?;
     let c1 = hex(v.get("c1")?.as_str()?)?;
-    let c2 = v.get("c2").and_then(|x| x.as_str()).and_then(hex).unwrap_or(c1);
+    let c2 = v
+        .get("c2")
+        .and_then(|x| x.as_str())
+        .and_then(hex)
+        .unwrap_or(c1);
     Some(Nick {
         c1,
         c2,
         c3: v.get("c3").and_then(|x| x.as_str()).and_then(hex),
         ang: num(v.get("ang").unwrap_or(&serde_json::Value::Null), 90.0),
         spd: num(v.get("spd").unwrap_or(&serde_json::Value::Null), 3.0).clamp(0.4, 30.0),
-        an: v.get("an").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
-        ov: v.get("ov").and_then(|x| x.as_str()).unwrap_or("none").to_string(),
+        an: v
+            .get("an")
+            .and_then(|x| x.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        ov: v
+            .get("ov")
+            .and_then(|x| x.as_str())
+            .unwrap_or("none")
+            .to_string(),
         pc: v.get("pc").and_then(|x| x.as_str()).and_then(hex),
     })
 }
 
 fn parse_list(body: &str) -> HashMap<String, Nick> {
     let mut out = HashMap::new();
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else { return out };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else {
+        return out;
+    };
     if let Some(o) = v.as_object() {
         for (k, val) in o {
             if let Some(s) = val.as_str() {
@@ -163,7 +205,9 @@ pub fn load(on_ready: impl Fn() + Send + 'static) {
     std::thread::spawn(move || {
         let client = crate::fp::http_client_follow(20);
         for u in URLS {
-            let Ok(r) = client.get(u).send() else { continue };
+            let Ok(r) = client.get(u).send() else {
+                continue;
+            };
             if !r.status().is_success() {
                 continue;
             }
@@ -228,7 +272,9 @@ pub fn to_style(n: &Nick, dark: bool) -> NickStyle {
         _ => 0,
     };
     let c1 = adapt(n.c1, dark);
-    let pc = n.pc.map(|p| Color::from_rgb_u8(p.0, p.1, p.2)).unwrap_or(c1);
+    let pc =
+        n.pc.map(|p| Color::from_rgb_u8(p.0, p.1, p.2))
+            .unwrap_or(c1);
     NickStyle {
         on: true,
         c1,
@@ -266,18 +312,60 @@ pub fn examples(dark: bool) -> (Vec<NickStyle>, Vec<String>) {
     }
     // запасные стили, если список ещё не загрузился
     let fallback = [
-        Nick { c1: (0x99, 0x40, 0xff), c2: (0xff, 0x00, 0xff), c3: Some((0x00, 0x66, 0xff)), ang: 90.0, spd: 4.0, an: vec!["glow".into(), "wave".into()], ov: "stars".into(), pc: None },
-        Nick { c1: (0xff, 0xcc, 0x00), c2: (0xe0, 0x87, 0x0b), c3: None, ang: 45.0, spd: 3.0, an: vec!["wave".into()], ov: "fire".into(), pc: Some((0xff, 0x88, 0x00)) },
-        Nick { c1: (0x00, 0xd5, 0xff), c2: (0x22, 0x77, 0xff), c3: None, ang: 120.0, spd: 2.0, an: vec!["pulse".into()], ov: "snow".into(), pc: Some((0xcf, 0xef, 0xff)) },
-        Nick { c1: (0x2e, 0xe5, 0x9d), c2: (0x00, 0x99, 0x66), c3: None, ang: 0.0, spd: 1.0, an: vec!["glitch".into()], ov: "matrix".into(), pc: Some((0x2e, 0xe5, 0x9d)) },
+        Nick {
+            c1: (0x99, 0x40, 0xff),
+            c2: (0xff, 0x00, 0xff),
+            c3: Some((0x00, 0x66, 0xff)),
+            ang: 90.0,
+            spd: 4.0,
+            an: vec!["glow".into(), "wave".into()],
+            ov: "stars".into(),
+            pc: None,
+        },
+        Nick {
+            c1: (0xff, 0xcc, 0x00),
+            c2: (0xe0, 0x87, 0x0b),
+            c3: None,
+            ang: 45.0,
+            spd: 3.0,
+            an: vec!["wave".into()],
+            ov: "fire".into(),
+            pc: Some((0xff, 0x88, 0x00)),
+        },
+        Nick {
+            c1: (0x00, 0xd5, 0xff),
+            c2: (0x22, 0x77, 0xff),
+            c3: None,
+            ang: 120.0,
+            spd: 2.0,
+            an: vec!["pulse".into()],
+            ov: "snow".into(),
+            pc: Some((0xcf, 0xef, 0xff)),
+        },
+        Nick {
+            c1: (0x2e, 0xe5, 0x9d),
+            c2: (0x00, 0x99, 0x66),
+            c3: None,
+            ang: 0.0,
+            spd: 1.0,
+            an: vec!["glitch".into()],
+            ov: "matrix".into(),
+            pc: Some((0x2e, 0xe5, 0x9d)),
+        },
     ];
     let mut i = 0;
     while picked.len() < 4 {
         picked.push(fallback[i].clone());
         i += 1;
     }
-    let names = ["Ваш ник", "ProSeller", "Night_Shop", "Lucky777"].iter().map(|s| s.to_string()).collect();
-    (picked.iter().take(4).map(|n| to_style(n, dark)).collect(), names)
+    let names = ["Ваш ник", "ProSeller", "Night_Shop", "Lucky777"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    (
+        picked.iter().take(4).map(|n| to_style(n, dark)).collect(),
+        names,
+    )
 }
 
 #[cfg(test)]

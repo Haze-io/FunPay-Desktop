@@ -16,56 +16,137 @@ pub enum Cmd {
     Sup(SupOp),
     Login(String),
     Logout,
-    Open { id: String, kind: i32, gen: u64 },
+    Open {
+        id: String,
+        kind: i32,
+        gen: u64,
+    },
     Close,
     LoadOlder,
-    SendText { local: u64, text: String },
-    SendImage { local: u64, path: PathBuf },
+    SendText {
+        local: u64,
+        text: String,
+    },
+    SendImage {
+        local: u64,
+        path: PathBuf,
+    },
     UploadAvatar(Vec<u8>),
     Refresh,
     GChatLogin,
     Focus(bool),
     /// Вход через встроенный браузер: все куки funpay.com
     /// Куки из браузера входа: проверяем, вошёл ли человек до конца (в том числе с кодом)
-    LoginCookies { cookies: Vec<(String, String)>, ua: String },
-    LoadProfile { uid: String, gen: u64, card: bool },
-    MoreReviews { uid: String, cont: String, gen: u64 },
-    LoadOrder { id: String, gen: u64 },
-    OrderAction { id: String, action: String, text: String, rating: i32, gen: u64 },
+    LoginCookies {
+        cookies: Vec<(String, String)>,
+        ua: String,
+    },
+    LoadProfile {
+        uid: String,
+        gen: u64,
+        card: bool,
+    },
+    MoreReviews {
+        uid: String,
+        cont: String,
+        gen: u64,
+    },
+    LoadOrder {
+        id: String,
+        gen: u64,
+    },
+    OrderAction {
+        id: String,
+        action: String,
+        text: String,
+        rating: i32,
+        gen: u64,
+    },
     MarkRead(String),
     /// Продажи (tab 0), покупки (1) или финансы (2); state: фильтр статуса для 0/1
-    LoadTrade { tab: i32, state: String, cont: String, gen: u64 },
+    LoadTrade {
+        tab: i32,
+        state: String,
+        cont: String,
+        gen: u64,
+    },
     /// Сохранить своё описание (при необходимости подтвердить аккаунт временным лотом)
-    SaveDesc { text: String },
+    SaveDesc {
+        text: String,
+    },
     /// После подтверждения: удалить временный лот и сохранить описание
-    DescCleanup { code: String, session: Option<String>, text: String },
+    DescCleanup {
+        code: String,
+        session: Option<String>,
+        text: String,
+    },
     /// Аккаунт FunPay Tools: подтвердить аккаунт FunPay временным лотом
-    PromoLink { fpid: String },
+    PromoLink {
+        fpid: String,
+    },
     /// После подтверждения: удалить временный лот и сообщить результат
-    PromoCleanup { offer: String, res: Result<String, String> },
+    PromoCleanup {
+        offer: String,
+        res: Result<String, String>,
+    },
     /// Аватарка собеседника для экрана заказа (из его профиля)
-    OrderAvatar { uid: String, gen: u64 },
+    OrderAvatar {
+        uid: String,
+        gen: u64,
+    },
     /// Переключиться на сохранённый аккаунт
-    UseAccount { gk: String, cookies: std::collections::BTreeMap<String, String> },
+    UseAccount {
+        gk: String,
+        cookies: std::collections::BTreeMap<String, String>,
+    },
     /// Сколько в заморозке: финансы и закрытые продажи за 48 часов
     LoadFrozen,
     /// сводка для виджетов и Discord: баланс, продажи за сегодня, лоты
-    Stats { lots: bool },
+    Stats {
+        lots: bool,
+    },
     /// сообщение в любой чат (отложенное или автоответ); id пустой, если результат не нужен
-    SendTo { id: String, chat: String, text: String },
+    SendTo {
+        id: String,
+        chat: String,
+        text: String,
+    },
     /// статистика продаж за последние days дней (0: за всё время)
-    SalesStats { days: i64, gen: u64 },
+    SalesStats {
+        days: i64,
+        gen: u64,
+    },
     /// подробности операции из финансов
-    TxnInfo { id: String, gen: u64 },
+    TxnInfo {
+        id: String,
+        gen: u64,
+    },
     /// у текущего аккаунта поменялся прокси
     ProxyChanged,
     /// Мои лоты
-    LoadLots { gen: u64 },
-    LotForm { id: String, gen: u64 },
-    LotSave { id: String, form: crate::lots::Form },
-    LotActive { id: String, node: String, on: bool },
-    LotCopy { id: String, node: String },
-    LotDelete { id: String },
+    LoadLots {
+        gen: u64,
+    },
+    LotForm {
+        id: String,
+        gen: u64,
+    },
+    LotSave {
+        id: String,
+        form: crate::lots::Form,
+    },
+    LotActive {
+        id: String,
+        node: String,
+        on: bool,
+    },
+    LotCopy {
+        id: String,
+        node: String,
+    },
+    LotDelete {
+        id: String,
+    },
 }
 
 struct Open {
@@ -85,15 +166,40 @@ struct Open {
 
 /// Действия центра поддержки FunPay
 pub enum SupOp {
-    List { gen: u64 },
-    More { gen: u64, page: u32 },
-    Open { id: String, gen: u64 },
+    List {
+        gen: u64,
+    },
+    More {
+        gen: u64,
+        page: u32,
+    },
+    Open {
+        id: String,
+        gen: u64,
+    },
     Cats,
-    Fields { cat: String, nick: String },
-    Create { cat: String, values: Vec<(String, String)>, msg: String, files: Vec<String> },
-    Reply { id: String, msg: String, files: Vec<String> },
-    Upload { ticket: String, path: std::path::PathBuf },
-    Close { id: String },
+    Fields {
+        cat: String,
+        nick: String,
+    },
+    Create {
+        cat: String,
+        values: Vec<(String, String)>,
+        msg: String,
+        files: Vec<String>,
+    },
+    Reply {
+        id: String,
+        msg: String,
+        files: Vec<String>,
+    },
+    Upload {
+        ticket: String,
+        path: std::path::PathBuf,
+    },
+    Close {
+        id: String,
+    },
 }
 
 pub struct Worker {
@@ -167,14 +273,24 @@ impl Worker {
                 avatar = a;
             }
         }
-        Me { id: fp.app.user_id.clone(), name: fp.app.username.clone(), avatar, balance: fp.app.balance.clone() }
+        Me {
+            id: fp.app.user_id.clone(),
+            name: fp.app.username.clone(),
+            avatar,
+            balance: fp.app.balance.clone(),
+        }
     }
 
     /// Страница продаж с повтором, если FunPay просит не спешить (429).
-    fn trade_page_patient(&mut self, cont: &str) -> Result<(Vec<crate::money::TradeItem>, String), String> {
+    fn trade_page_patient(
+        &mut self,
+        cont: &str,
+    ) -> Result<(Vec<crate::money::TradeItem>, String), String> {
         let mut wait = 4;
         for _ in 0..5 {
-            let Some(fp) = self.fp.as_mut() else { return Err("Нет входа в аккаунт".into()) };
+            let Some(fp) = self.fp.as_mut() else {
+                return Err("Нет входа в аккаунт".into());
+            };
             match fp.trade_page(true, "", cont) {
                 Err(e) if e.contains("429") => {
                     std::thread::sleep(std::time::Duration::from_secs(wait));
@@ -188,8 +304,16 @@ impl Worker {
 
     /// Продажи для статистики: из кэша, докачиваем только новое сверху и, если надо, старое снизу.
     /// Между страницами пауза, чтобы FunPay не ограничивал.
-    fn sales_stats(&mut self, cutoff: Option<chrono::NaiveDateTime>, gen: u64) -> Result<(Vec<crate::money::TradeItem>, String), String> {
-        let uid = self.fp.as_ref().map(|f| f.app.user_id.clone()).unwrap_or_default();
+    fn sales_stats(
+        &mut self,
+        cutoff: Option<chrono::NaiveDateTime>,
+        gen: u64,
+    ) -> Result<(Vec<crate::money::TradeItem>, String), String> {
+        let uid = self
+            .fp
+            .as_ref()
+            .map(|f| f.app.user_id.clone())
+            .unwrap_or_default();
         if uid.is_empty() || uid == "0" {
             return Err("Нет входа в аккаунт".into());
         }
@@ -220,7 +344,12 @@ impl Worker {
                 pages += 1;
                 let changed = cache.merge_top(&items, &mut fresh);
                 report(cache.items.len() + fresh.len());
-                let past_cutoff = cutoff.is_some_and(|c| items.iter().filter_map(|t| crate::parse::parse_fp_date(&t.date, now)).any(|d| d < c));
+                let past_cutoff = cutoff.is_some_and(|c| {
+                    items
+                        .iter()
+                        .filter_map(|t| crate::parse::parse_fp_date(&t.date, now))
+                        .any(|d| d < c)
+                });
                 if next.is_empty() {
                     if empty {
                         cache.complete = true;
@@ -272,7 +401,8 @@ impl Worker {
             }
         }
         if !cache.covers(cutoff, now) && note.is_empty() && pages >= 80 {
-            note = "Загрузил часть продаж, откройте статистику ещё раз, чтобы догрузить остальное".into();
+            note = "Загрузил часть продаж, откройте статистику ещё раз, чтобы догрузить остальное"
+                .into();
         }
         Ok((cache.items, note))
     }
@@ -280,19 +410,31 @@ impl Worker {
     fn startup(&mut self) {
         let (gk, cookies, for_gk) = {
             let c = self.cfg.lock().unwrap();
-            (c.golden_key.clone(), c.cookies.clone(), c.cookies_for.clone())
+            (
+                c.golden_key.clone(),
+                c.cookies.clone(),
+                c.cookies_for.clone(),
+            )
         };
         // конфиг общего чата
         let gc = self.gchat.config();
         self.g_active = gc.active;
-        self.g_disabled = if gc.active { String::new() } else { gc.disabled_message.clone() };
+        self.g_disabled = if gc.active {
+            String::new()
+        } else {
+            gc.disabled_message.clone()
+        };
         let display = gc.display;
         post(move |u| u.set_gchat_visible(display));
         if gk.is_empty() {
             post(|u| u.show_login(String::new()));
             return;
         }
-        let cookies = if for_gk == gk { cookies } else { Default::default() };
+        let cookies = if for_gk == gk {
+            cookies
+        } else {
+            Default::default()
+        };
         self.fp = Some(Fp::new(&gk, cookies));
         self.auth_and_announce(false);
     }
@@ -375,7 +517,11 @@ impl Worker {
                 self.auth_and_announce(true);
             }
             Cmd::LoginCookies { cookies: list, ua } => {
-                let gk = list.iter().find(|(k, _)| k == "golden_key").map(|(_, v)| v.clone()).unwrap_or_default();
+                let gk = list
+                    .iter()
+                    .find(|(k, _)| k == "golden_key")
+                    .map(|(_, v)| v.clone())
+                    .unwrap_or_default();
                 if gk.is_empty() {
                     post(|u| u.login_browser_done(false, String::new()));
                     return;
@@ -387,7 +533,10 @@ impl Worker {
                     c.user_agent = ua;
                     c.save();
                 }
-                let cookies = list.into_iter().filter(|(k, _)| k != "golden_key").collect();
+                let cookies = list
+                    .into_iter()
+                    .filter(|(k, _)| k != "golden_key")
+                    .collect();
                 crate::fp::clear_pause(&gk);
                 self.fp = Some(Fp::new(&gk, cookies));
                 self.auth_and_announce_ex(true, true);
@@ -403,7 +552,12 @@ impl Worker {
                 let res = fp.more_reviews(&uid, &cont);
                 post(move |u| u.reviews_loaded(gen, res));
             }
-            Cmd::LoadTrade { tab, state, cont, gen } => {
+            Cmd::LoadTrade {
+                tab,
+                state,
+                cont,
+                gen,
+            } => {
                 let Some(fp) = self.fp.as_mut() else { return };
                 let append = !cont.is_empty();
                 if tab == 2 {
@@ -429,7 +583,9 @@ impl Worker {
                     1 => Some(now.date().and_hms_opt(0, 0, 0).unwrap()),
                     d => Some(now - chrono::Duration::days(d)),
                 };
-                let res = self.sales_stats(cutoff, gen).map(|(items, note)| (crate::money::sales_stats(&items, cutoff, now), note));
+                let res = self
+                    .sales_stats(cutoff, gen)
+                    .map(|(items, note)| (crate::money::sales_stats(&items, cutoff, now), note));
                 self.save_cookies();
                 post(move |u| u.stats_loaded_full(gen, res));
             }
@@ -481,11 +637,20 @@ impl Worker {
                         Err(_) => break,
                     }
                 }
-                let sales = fp.trade_page(true, "closed", "").map(|x| x.0).unwrap_or_default();
+                let sales = fp
+                    .trade_page(true, "closed", "")
+                    .map(|x| x.0)
+                    .unwrap_or_default();
                 self.save_cookies();
                 let a = crate::money::frozen_from_txns(&txns, now);
                 let b = crate::money::frozen_from_sales(&sales, now);
-                crate::log::write(&format!("заморозка: финансы {} строк {:?}, продажи {} строк {:?}", txns.len(), a, sales.len(), b));
+                crate::log::write(&format!(
+                    "заморозка: финансы {} строк {:?}, продажи {} строк {:?}",
+                    txns.len(),
+                    a,
+                    sales.len(),
+                    b
+                ));
                 let text = crate::money::frozen_text(&crate::money::frozen_merge(a, b));
                 post(move |u| u.frozen_loaded(text));
             }
@@ -504,7 +669,10 @@ impl Worker {
             }
             Cmd::LotSave { id, form } => {
                 let Some(fp) = self.fp.as_mut() else { return };
-                let res = fp.lot_save(&form, &format!("https://funpay.com/lots/offerEdit?offer={id}"));
+                let res = fp.lot_save(
+                    &form,
+                    &format!("https://funpay.com/lots/offerEdit?offer={id}"),
+                );
                 self.save_cookies();
                 post(move |u| u.lot_saved(id, res));
             }
@@ -527,7 +695,11 @@ impl Worker {
                 post(move |u| u.lot_deleted(id, res));
             }
             Cmd::SaveDesc { text } => self.save_desc(text),
-            Cmd::DescCleanup { code, session, text } => self.desc_cleanup(code, session, text),
+            Cmd::DescCleanup {
+                code,
+                session,
+                text,
+            } => self.desc_cleanup(code, session, text),
             Cmd::PromoLink { fpid } => self.promo_link(fpid),
             Cmd::PromoCleanup { offer, res } => self.promo_cleanup(offer, res),
             Cmd::LoadOrder { id, gen } => {
@@ -536,11 +708,19 @@ impl Worker {
                 self.save_cookies();
                 post(move |u| u.order_loaded(gen, res));
             }
-            Cmd::OrderAction { id, action, text, rating, gen } => {
+            Cmd::OrderAction {
+                id,
+                action,
+                text,
+                rating,
+                gen,
+            } => {
                 let Some(fp) = self.fp.as_mut() else { return };
                 let res = match action.as_str() {
                     "refund" => fp.refund(&id).map(|_| "Деньги возвращены покупателю"),
-                    "confirm" => fp.confirm_order(&id).map(|_| "Выполнение заказа подтверждено"),
+                    "confirm" => fp
+                        .confirm_order(&id)
+                        .map(|_| "Выполнение заказа подтверждено"),
                     "review" => fp.review(&id, &text, rating).map(|_| "Отзыв сохранён"),
                     "review-reply" => fp.review(&id, &text, 5).map(|_| "Ответ на отзыв отправлен"),
                     "review-delete" => fp.review_delete(&id).map(|_| "Удалено"),
@@ -590,14 +770,18 @@ impl Worker {
                 }
                 self.force_poll = true;
             }
-            Cmd::GChatLogin => match self.gchat.start() {
-                Ok(code) => {
-                    crate::sys::open_external(&GChat::bot_link(&code));
-                    self.g_wait = Some((code, Instant::now(), Instant::now()));
-                    post(|u| u.gchat_status("Откройте бота, нажмите «Старт» и вернитесь сюда. Жду подтверждения…".into()));
+            Cmd::GChatLogin => {
+                match self.gchat.start() {
+                    Ok(code) => {
+                        crate::sys::open_external(&GChat::bot_link(&code));
+                        self.g_wait = Some((code, Instant::now(), Instant::now()));
+                        post(|u| {
+                            u.gchat_status("Откройте бота, нажмите «Старт» и вернитесь сюда. Жду подтверждения…".into())
+                        });
+                    }
+                    Err(e) => post(move |u| u.gchat_status(e)),
                 }
-                Err(e) => post(move |u| u.gchat_status(e)),
-            },
+            }
             Cmd::Focus(f) => {
                 self.focused = f;
                 if f {
@@ -632,7 +816,10 @@ impl Worker {
         }
         let Some(fp) = self.fp.as_mut() else { return };
         let mut ctx = AuthorCtx::default();
-        let mut opened = OpenedChat { gen, ..Default::default() };
+        let mut opened = OpenedChat {
+            gen,
+            ..Default::default()
+        };
         let mut hist_node = id.clone();
         let mut has_older = true;
         let mut panel = crate::parse::ChatPanel::default();
@@ -700,12 +887,20 @@ impl Worker {
     }
 
     fn note_fpt(&mut self, msgs: &[Message]) {
-        let my = self.fp.as_ref().map(|f| f.app.user_id.clone()).unwrap_or_default();
+        let my = self
+            .fp
+            .as_ref()
+            .map(|f| f.app.user_id.clone())
+            .unwrap_or_default();
         let mut added = Vec::new();
         {
             let mut c = self.cfg.lock().unwrap();
             for m in msgs {
-                if m.fpt && m.author_id != my && m.author_id.chars().all(|ch| ch.is_ascii_digit()) && !m.author_id.is_empty() {
+                if m.fpt
+                    && m.author_id != my
+                    && m.author_id.chars().all(|ch| ch.is_ascii_digit())
+                    && !m.author_id.is_empty()
+                {
                     if c.fpt_users.insert(m.author_id.clone()) {
                         added.push(m.author_id.clone());
                     }
@@ -729,7 +924,10 @@ impl Worker {
         }
         let Some(fp) = self.fp.as_mut() else { return };
         let gen = o.gen;
-        let mut ctx = AuthorCtx { names: o.ctx.names.clone(), ..Default::default() };
+        let mut ctx = AuthorCtx {
+            names: o.ctx.names.clone(),
+            ..Default::default()
+        };
         match fp.history(&o.hist_node.clone(), Some(o.first_id), &mut ctx) {
             Ok((mut msgs, more, _)) => {
                 msgs.retain(|m| m.id < o.first_id);
@@ -755,13 +953,23 @@ impl Worker {
                 let fp = self.fp.as_ref();
                 (
                     c.gchat_token.clone(),
-                    fp.map(|f| f.app.username.clone()).unwrap_or_else(|| "FunPay user".into()),
+                    fp.map(|f| f.app.username.clone())
+                        .unwrap_or_else(|| "FunPay user".into()),
                     fp.map(|f| f.app.avatar.clone()).unwrap_or_default(),
-                    fp.map(|f| format!("https://funpay.com/users/{}/", f.app.user_id)).unwrap_or_default(),
+                    fp.map(|f| format!("https://funpay.com/users/{}/", f.app.user_id))
+                        .unwrap_or_default(),
                 )
             };
             if text.chars().count() > crate::gchat::MAX_LEN {
-                post(move |u| u.send_result(local, Err(format!("Слишком длинно: максимум {} символов", crate::gchat::MAX_LEN))));
+                post(move |u| {
+                    u.send_result(
+                        local,
+                        Err(format!(
+                            "Слишком длинно: максимум {} символов",
+                            crate::gchat::MAX_LEN
+                        )),
+                    )
+                });
                 return;
             }
             let res = self.gchat.send(&token, &name, &avatar, &url, &text);
@@ -788,7 +996,8 @@ impl Worker {
         self.save_cookies();
         if res.is_ok() {
             let mut c = self.cfg.lock().unwrap();
-            c.last_outgoing.insert(node.clone(), text.trim().to_string());
+            c.last_outgoing
+                .insert(node.clone(), text.trim().to_string());
             c.save();
         }
         post(move |u| u.send_result(local, res));
@@ -799,7 +1008,12 @@ impl Worker {
     fn send_image(&mut self, local: u64, path: PathBuf) {
         let Some(o) = self.open.as_ref() else { return };
         if o.kind == 3 {
-            post(move |u| u.send_result(local, Err("В чат FunPay Tools можно отправлять только текст".into())));
+            post(move |u| {
+                u.send_result(
+                    local,
+                    Err("В чат FunPay Tools можно отправлять только текст".into()),
+                )
+            });
             return;
         }
         let node = o.id.clone();
@@ -819,7 +1033,10 @@ impl Worker {
         })();
         self.last_image_at = Some(std::time::Instant::now());
         if let Err(e) = &res {
-            crate::log::write(&format!("картинка {:?} в {node}: {e}", path.file_name().unwrap_or_default()));
+            crate::log::write(&format!(
+                "картинка {:?} в {node}: {e}",
+                path.file_name().unwrap_or_default()
+            ));
         }
         self.save_cookies();
         if res.is_ok() {
@@ -841,7 +1058,11 @@ impl Worker {
         let uid = fp.user_id();
         let sess = {
             let c = self.cfg.lock().unwrap();
-            if c.desc_session.0 == uid { c.desc_session.1.clone() } else { String::new() }
+            if c.desc_session.0 == uid {
+                c.desc_session.1.clone()
+            } else {
+                String::new()
+            }
         };
         if !sess.is_empty() {
             let cfg = self.cfg.clone();
@@ -873,7 +1094,9 @@ impl Worker {
         self.save_cookies();
         if let Err(e) = res {
             crate::log::write(&format!("лот подтверждения: {e}"));
-            post(move |u| u.desc_done(Err(format!("Не получилось создать лот подтверждения: {e}"))));
+            post(move |u| {
+                u.desc_done(Err(format!("Не получилось создать лот подтверждения: {e}")))
+            });
             return;
         }
         post(|u| u.desc_progress("Жду, пока сервер увидит лот…"));
@@ -890,7 +1113,13 @@ impl Worker {
                     Err(e) => crate::log::write(&format!("link/confirm: {e}")),
                 }
             }
-            post(move |u| u.send(Cmd::DescCleanup { code, session, text }));
+            post(move |u| {
+                u.send(Cmd::DescCleanup {
+                    code,
+                    session,
+                    text,
+                })
+            });
         });
     }
 
@@ -918,7 +1147,12 @@ impl Worker {
                 let r = sup.fields(fp, &cat, &nick);
                 post(move |u| u.sup_fields_loaded(cat, r));
             }
-            SupOp::Create { cat, values, msg, files } => {
+            SupOp::Create {
+                cat,
+                values,
+                msg,
+                files,
+            } => {
                 let r = sup.create(fp, &cat, values, &msg, &files);
                 post(move |u| u.sup_created(r));
             }
@@ -927,9 +1161,14 @@ impl Worker {
                 post(move |u| u.sup_replied(id, r));
             }
             SupOp::Upload { ticket, path } => {
-                let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "file".into());
                 let r = match std::fs::read(&path) {
-                    Ok(bytes) if bytes.len() > 20 * 1024 * 1024 => Err("Файл больше 20 МБ.".to_string()),
+                    Ok(bytes) if bytes.len() > 20 * 1024 * 1024 => {
+                        Err("Файл больше 20 МБ.".to_string())
+                    }
                     Ok(bytes) => {
                         let ext = name.rsplit('.').next().unwrap_or("").to_lowercase();
                         let mime = match ext.as_str() {
@@ -973,7 +1212,9 @@ impl Worker {
         if let Err(e) = fp.create_verify_lot(&code) {
             crate::log::write(&format!("лот подтверждения FunPay Tools: {e}"));
             self.save_cookies();
-            post(move |u| u.acc_session_done(Err(format!("Не получилось создать лот подтверждения: {e}"))));
+            post(move |u| {
+                u.acc_session_done(Err(format!("Не получилось создать лот подтверждения: {e}")))
+            });
             return;
         }
         let needle = format!("FPT Verify {code}");
@@ -987,7 +1228,9 @@ impl Worker {
         }
         self.save_cookies();
         let Some(offer) = offer else {
-            post(|u| u.acc_session_done(Err("Лот подтверждения не нашёлся в профиле. Если лот «FPT Verify» остался, удали его на FunPay.".into())));
+            post(|u| {
+                u.acc_session_done(Err("Лот подтверждения не нашёлся в профиле. Если лот «FPT Verify» остался, удали его на FunPay.".into()))
+            });
             return;
         };
         post(|u| u.acc_progress("Жду, пока сервер увидит лот…"));
@@ -1043,8 +1286,16 @@ impl Worker {
             crate::log::write("временный лот подтверждения не найден или не удалён");
         }
         let Some(session) = session else {
-            let note = if deleted { "" } else { " Если лот «FPT Verify» остался, удалите его на FunPay." };
-            post(move |u| u.desc_done(Err(format!("Сервер не увидел лот подтверждения. Попробуйте ещё раз через минуту.{note}"))));
+            let note = if deleted {
+                ""
+            } else {
+                " Если лот «FPT Verify» остался, удалите его на FunPay."
+            };
+            post(move |u| {
+                u.desc_done(Err(format!(
+                    "Сервер не увидел лот подтверждения. Попробуйте ещё раз через минуту.{note}"
+                )))
+            });
             return;
         };
         {
@@ -1060,7 +1311,13 @@ impl Worker {
                     u.toast("Лот «FPT Verify» не удалился сам, удалите его на FunPay");
                 }
             }),
-            Err(e) => post(move |u| u.desc_done(Err(if e == "auth" { "Сервер не принял подтверждение".into() } else { e }))),
+            Err(e) => post(move |u| {
+                u.desc_done(Err(if e == "auth" {
+                    "Сервер не принял подтверждение".into()
+                } else {
+                    e
+                }))
+            }),
         });
     }
 
@@ -1079,7 +1336,13 @@ impl Worker {
     }
 
     fn interval(&self) -> Duration {
-        let base = if self.fails == 0 { if self.focused { 3 } else { 6 } } else {
+        let base = if self.fails == 0 {
+            if self.focused {
+                3
+            } else {
+                6
+            }
+        } else {
             // растущая пауза при ошибках: 6, 12, 24... до 5 минут, с небольшим разбросом
             (3u64 << self.fails.min(7)).min(300) + rand::random::<u64>() % 3
         };
@@ -1088,7 +1351,12 @@ impl Worker {
 
     fn tick(&mut self) {
         // бан или нерабочий ключ: до конца паузы на FunPay не ходим (окно, отправка и фокус её не снимают)
-        if self.fp.as_ref().map(|f| crate::fp::paused(&f.gk).is_some()).unwrap_or(false) {
+        if self
+            .fp
+            .as_ref()
+            .map(|f| crate::fp::paused(&f.gk).is_some())
+            .unwrap_or(false)
+        {
             self.gchat_tick(false);
             return;
         }
@@ -1102,17 +1370,35 @@ impl Worker {
     fn poll(&mut self) {
         self.last_poll = Instant::now();
         // открытый чат опрашиваем по имени (users-1-2, flood, game-…), а не по номеру
-        let open_q = self
-            .open
-            .as_ref()
-            .filter(|o| is_fp_chat(o.kind))
-            .map(|o| (if o.hist_node.is_empty() { o.id.clone() } else { o.hist_node.clone() }, o.last_id, o.gen));
+        let open_q = self.open.as_ref().filter(|o| is_fp_chat(o.kind)).map(|o| {
+            (
+                if o.hist_node.is_empty() {
+                    o.id.clone()
+                } else {
+                    o.hist_node.clone()
+                },
+                o.last_id,
+                o.gen,
+            )
+        });
         let fp = self.fp.as_mut().unwrap();
         // события заказов нужны только запущенным плагинам
         fp.events_on = crate::plugins::any_running();
-        let mut ctx = self.open.as_mut().map(|o| std::mem::take(&mut o.ctx)).unwrap_or_default();
-        let mut panel = self.open.as_ref().filter(|o| o.kind == 0).map(|o| o.panel.clone());
-        let res = fp.poll(open_q.as_ref().map(|(n, l, _)| (n.as_str(), *l)), panel.as_mut(), &mut ctx);
+        let mut ctx = self
+            .open
+            .as_mut()
+            .map(|o| std::mem::take(&mut o.ctx))
+            .unwrap_or_default();
+        let mut panel = self
+            .open
+            .as_ref()
+            .filter(|o| o.kind == 0)
+            .map(|o| o.panel.clone());
+        let res = fp.poll(
+            open_q.as_ref().map(|(n, l, _)| (n.as_str(), *l)),
+            panel.as_mut(),
+            &mut ctx,
+        );
         if let Some(o) = self.open.as_mut() {
             o.ctx = ctx;
             if let Some(p) = panel {
@@ -1161,7 +1447,11 @@ impl Worker {
             Err(e) => {
                 // растущая пауза (interval), без немедленного повтора; бан и нерабочий ключ ставят паузу в Fp
                 self.fails += 1;
-                if self.fails >= 2 || e.contains("golden_key") || e.contains("заблокирован") || e.contains("428") {
+                if self.fails >= 2
+                    || e.contains("golden_key")
+                    || e.contains("заблокирован")
+                    || e.contains("428")
+                {
                     post(move |u| u.net_error(e));
                 }
             }
@@ -1243,7 +1533,10 @@ impl Worker {
         let gen = o.gen;
         match self.gchat.fetch(self.g_since) {
             Ok(list) => {
-                let fresh: Vec<GMsg> = list.into_iter().filter(|m| self.g_seen.insert(m.id.clone())).collect();
+                let fresh: Vec<GMsg> = list
+                    .into_iter()
+                    .filter(|m| self.g_seen.insert(m.id.clone()))
+                    .collect();
                 if let Some(mx) = fresh.iter().map(|m| m.ts).max() {
                     self.g_since = self.g_since.max(mx);
                 }
@@ -1252,8 +1545,15 @@ impl Worker {
                     o.last_id = 1;
                 }
                 if !fresh.is_empty() || initial {
-                    let (my_id, my_name) = self.fp.as_ref().map(|f| (f.app.user_id.clone(), f.app.username.clone())).unwrap_or_default();
-                    let msgs: Vec<Message> = fresh.into_iter().map(|g| gmsg_to_message(g, &my_id, &my_name)).collect();
+                    let (my_id, my_name) = self
+                        .fp
+                        .as_ref()
+                        .map(|f| (f.app.user_id.clone(), f.app.username.clone()))
+                        .unwrap_or_default();
+                    let msgs: Vec<Message> = fresh
+                        .into_iter()
+                        .map(|g| gmsg_to_message(g, &my_id, &my_name))
+                        .collect();
                     post(move |u| u.gchat_messages(gen, msgs, initial));
                 }
             }
@@ -1263,12 +1563,20 @@ impl Worker {
 }
 
 pub fn gmsg_to_message(g: GMsg, my_id: &str, my_name: &str) -> Message {
-    let uid = once_cell::sync::Lazy::force(&USER_RE).captures(&g.url).map(|c| c[1].to_string());
-    let mine = (!my_id.is_empty() && uid.as_deref() == Some(my_id)) || (!my_name.is_empty() && g.nick == my_name);
-    let ts = chrono::DateTime::from_timestamp_millis(g.ts).map(|d| d.with_timezone(&chrono::Local).naive_local());
+    let uid = once_cell::sync::Lazy::force(&USER_RE)
+        .captures(&g.url)
+        .map(|c| c[1].to_string());
+    let mine = (!my_id.is_empty() && uid.as_deref() == Some(my_id))
+        || (!my_name.is_empty() && g.nick == my_name);
+    let ts = chrono::DateTime::from_timestamp_millis(g.ts)
+        .map(|d| d.with_timezone(&chrono::Local).naive_local());
     Message {
         id: g.ts.max(0) as u64,
-        author_id: if mine { my_id.to_string() } else { uid.unwrap_or_else(|| format!("g:{}", g.nick)) },
+        author_id: if mine {
+            my_id.to_string()
+        } else {
+            uid.unwrap_or_else(|| format!("g:{}", g.nick))
+        },
         author: g.nick,
         avatar: g.avatar,
         date_raw: String::new(),
@@ -1277,18 +1585,31 @@ pub fn gmsg_to_message(g: GMsg, my_id: &str, my_name: &str) -> Message {
         text: g.text,
         image: None,
         thumb: None,
-        badge: if g.pro.is_empty() { String::new() } else { "PRO".into() },
+        badge: if g.pro.is_empty() {
+            String::new()
+        } else {
+            "PRO".into()
+        },
         fpt: true,
     }
 }
 
-static USER_RE: once_cell::sync::Lazy<regex::Regex> = once_cell::sync::Lazy::new(|| regex::Regex::new(r"/users/(\d+)").unwrap());
+static USER_RE: once_cell::sync::Lazy<regex::Regex> =
+    once_cell::sync::Lazy::new(|| regex::Regex::new(r"/users/(\d+)").unwrap());
 
 /// Готовит картинку к загрузке: jpg/png/gif как есть (если не огромные), остальное в PNG.
 pub fn prepare_image(path: &PathBuf) -> Result<(Vec<u8>, String, String), String> {
     let bytes = std::fs::read(path).map_err(|_| "Не удалось прочитать файл".to_string())?;
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("image.png").to_string();
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("image.png")
+        .to_string();
     let mime = match ext.as_str() {
         "jpg" | "jpeg" => Some("image/jpeg"),
         "png" => Some("image/png"),
@@ -1300,11 +1621,19 @@ pub fn prepare_image(path: &PathBuf) -> Result<(Vec<u8>, String, String), String
             return Ok((bytes, name, m.to_string()));
         }
     }
-    let img = image::load_from_memory(&bytes).map_err(|_| "Это не картинка или формат не поддерживается".to_string())?;
-    let img = if img.width().max(img.height()) > 2560 { img.resize(2560, 2560, image::imageops::FilterType::Lanczos3) } else { img };
+    let img = image::load_from_memory(&bytes)
+        .map_err(|_| "Это не картинка или формат не поддерживается".to_string())?;
+    let img = if img.width().max(img.height()) > 2560 {
+        img.resize(2560, 2560, image::imageops::FilterType::Lanczos3)
+    } else {
+        img
+    };
     let mut out = Vec::new();
     img.to_rgb8()
-        .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Jpeg)
+        .write_to(
+            &mut std::io::Cursor::new(&mut out),
+            image::ImageFormat::Jpeg,
+        )
         .map_err(|e| e.to_string())?;
     Ok((out, "image.jpg".into(), "image/jpeg".into()))
 }

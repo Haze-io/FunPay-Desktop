@@ -40,7 +40,17 @@ pub struct Look {
 
 impl Default for Look {
     fn default() -> Self {
-        Self { pos: 0, shape: 0, size: 1, fill: 1, align: 0, full_width: false, compact: false, caps: false, preview: true }
+        Self {
+            pos: 0,
+            shape: 0,
+            size: 1,
+            fill: 1,
+            align: 0,
+            full_width: false,
+            compact: false,
+            caps: false,
+            preview: true,
+        }
     }
 }
 
@@ -58,7 +68,14 @@ pub struct AutoCmd {
 
 impl Default for AutoCmd {
     fn default() -> Self {
-        Self { id: String::new(), trigger: String::new(), response: String::new(), exact: true, case_sensitive: false, enabled: true }
+        Self {
+            id: String::new(),
+            trigger: String::new(),
+            response: String::new(),
+            exact: true,
+            case_sensitive: false,
+            enabled: true,
+        }
     }
 }
 
@@ -70,7 +87,10 @@ impl AutoCmd {
         let (m, t) = if self.case_sensitive {
             (msg.trim().to_string(), self.trigger.trim().to_string())
         } else {
-            (msg.trim().to_lowercase(), self.trigger.trim().to_lowercase())
+            (
+                msg.trim().to_lowercase(),
+                self.trigger.trim().to_lowercase(),
+            )
         };
         if self.exact {
             m == t
@@ -95,7 +115,20 @@ pub struct Ctx {
     pub category: String,
 }
 
-const MONTHS: [&str; 12] = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const MONTHS: [&str; 12] = [
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря",
+];
 
 pub fn greeting(hour: u32) -> &'static str {
     match hour {
@@ -112,11 +145,33 @@ pub fn fill(text: &str, c: &Ctx) -> String {
     let now = chrono::Local::now();
     let date_text = format!("{} {}", now.day(), MONTHS[now.month0() as usize]);
     let full_date = format!("{} года", format!("{date_text} {}", now.year()));
-    let desc_and_params = [c.order_desc.as_str(), c.order_params.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(", ");
-    let desc_or_params = if !c.order_desc.is_empty() { c.order_desc.clone() } else { c.order_params.clone() };
-    let order_link = if c.order_id.is_empty() { String::new() } else { format!("https://funpay.com/orders/{}/", c.order_id) };
-    let lot = if !c.lot_name.is_empty() { c.lot_name.clone() } else { c.order_title.clone() };
-    let category_full = [c.game.as_str(), c.category.as_str()].iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(", ");
+    let desc_and_params = [c.order_desc.as_str(), c.order_params.as_str()]
+        .iter()
+        .filter(|s| !s.is_empty())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    let desc_or_params = if !c.order_desc.is_empty() {
+        c.order_desc.clone()
+    } else {
+        c.order_params.clone()
+    };
+    let order_link = if c.order_id.is_empty() {
+        String::new()
+    } else {
+        format!("https://funpay.com/orders/{}/", c.order_id)
+    };
+    let lot = if !c.lot_name.is_empty() {
+        c.lot_name.clone()
+    } else {
+        c.order_title.clone()
+    };
+    let category_full = [c.game.as_str(), c.category.as_str()]
+        .iter()
+        .filter(|s| !s.is_empty())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
     let welcome = greeting(now.hour());
     let mut pairs: Vec<(&str, String)> = vec![
         ("$order_desc_and_params", desc_and_params),
@@ -160,7 +215,13 @@ pub fn fill(text: &str, c: &Ctx) -> String {
 }
 
 pub fn new_id() -> String {
-    format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0))
+    format!(
+        "{:x}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    )
 }
 
 pub fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
@@ -178,16 +239,34 @@ mod tests {
 
     #[test]
     fn longest_first() {
-        let c = Ctx { order_desc: "desc".into(), order_params: "p".into(), username: "Bob".into(), ..Default::default() };
-        assert_eq!(fill("$order_desc_and_params|$order_desc|$username|{buyername}", &c), "desc, p|desc|Bob|Bob");
+        let c = Ctx {
+            order_desc: "desc".into(),
+            order_params: "p".into(),
+            username: "Bob".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            fill(
+                "$order_desc_and_params|$order_desc|$username|{buyername}",
+                &c
+            ),
+            "desc, p|desc|Bob|Bob"
+        );
     }
 
     #[test]
     fn auto_match() {
-        let a = AutoCmd { trigger: "!help".into(), response: "x".into(), ..Default::default() };
+        let a = AutoCmd {
+            trigger: "!help".into(),
+            response: "x".into(),
+            ..Default::default()
+        };
         assert!(a.matches(" !HELP "));
         assert!(!a.matches("!help me"));
-        let b = AutoCmd { exact: false, ..a.clone() };
+        let b = AutoCmd {
+            exact: false,
+            ..a.clone()
+        };
         assert!(b.matches("please !help me"));
     }
 }

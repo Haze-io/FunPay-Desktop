@@ -14,7 +14,10 @@ pub enum Block {
     /// Обычное сообщение (индекс в исходном списке)
     Single(usize),
     /// Альбом: индексы картинок + индекс подписи
-    Album { images: Vec<usize>, caption: Option<usize> },
+    Album {
+        images: Vec<usize>,
+        caption: Option<usize>,
+    },
 }
 
 fn close(a: &Message, b: &Message, gap: i64) -> bool {
@@ -57,13 +60,20 @@ pub fn group(msgs: &[Message]) -> Vec<Block> {
         if j < msgs.len() {
             let last = &msgs[*images.last().unwrap()];
             let x = &msgs[j];
-            if x.image.is_none() && !x.text.is_empty() && close(last, x, CAPTION_GAP_SECS) && x.text.chars().count() <= 1024 {
+            if x.image.is_none()
+                && !x.text.is_empty()
+                && close(last, x, CAPTION_GAP_SECS)
+                && x.text.chars().count() <= 1024
+            {
                 caption = Some(j);
                 j += 1;
             }
         }
         if images.len() == 1 && caption.is_none() {
-            out.push(Block::Album { images, caption: None });
+            out.push(Block::Album {
+                images,
+                caption: None,
+            });
         } else {
             out.push(Block::Album { images, caption });
         }
@@ -93,11 +103,20 @@ pub fn layout(n: usize, aspect: f32) -> (Vec<TileGeom>, f32) {
         }
         2 => (vec![t(0.0, 0.0, 0.5, 0.62), t(0.5, 0.0, 0.5, 0.62)], 0.62),
         3 => (
-            vec![t(0.0, 0.0, 0.62, 0.8), t(0.62, 0.0, 0.38, 0.4), t(0.62, 0.4, 0.38, 0.4)],
+            vec![
+                t(0.0, 0.0, 0.62, 0.8),
+                t(0.62, 0.0, 0.38, 0.4),
+                t(0.62, 0.4, 0.38, 0.4),
+            ],
             0.8,
         ),
         4 => (
-            vec![t(0.0, 0.0, 1.0, 0.56), t(0.0, 0.56, 1.0 / 3.0, 0.3), t(1.0 / 3.0, 0.56, 1.0 / 3.0, 0.3), t(2.0 / 3.0, 0.56, 1.0 / 3.0, 0.3)],
+            vec![
+                t(0.0, 0.0, 1.0, 0.56),
+                t(0.0, 0.56, 1.0 / 3.0, 0.3),
+                t(1.0 / 3.0, 0.56, 1.0 / 3.0, 0.3),
+                t(2.0 / 3.0, 0.56, 1.0 / 3.0, 0.3),
+            ],
             0.86,
         ),
         _ => {
@@ -136,8 +155,17 @@ mod tests {
             author_id: author.into(),
             author: author.into(),
             has_head: head,
-            ts: Some(NaiveDate::from_ymd_opt(2026, 10, 28).unwrap().and_hms_opt(12, 0, sec).unwrap()),
-            image: if img { Some(format!("https://x/{id}.jpg")) } else { None },
+            ts: Some(
+                NaiveDate::from_ymd_opt(2026, 10, 28)
+                    .unwrap()
+                    .and_hms_opt(12, 0, sec)
+                    .unwrap(),
+            ),
+            image: if img {
+                Some(format!("https://x/{id}.jpg"))
+            } else {
+                None
+            },
             text: text.into(),
             ..Default::default()
         }
@@ -153,13 +181,31 @@ mod tests {
             m(5, "a", true, 55, false, "вот так"),
             m(6, "b", true, 56, true, ""),
             m(7, "a", true, 59, true, ""),
-            m(8, "a", true, 59 , false, ""),
+            m(8, "a", true, 59, false, ""),
         ];
         let g = group(&v);
         assert_eq!(g[0], Block::Single(0));
-        assert_eq!(g[1], Block::Album { images: vec![1, 2, 3], caption: Some(4) });
-        assert_eq!(g[2], Block::Album { images: vec![5], caption: None });
-        assert_eq!(g[3], Block::Album { images: vec![6], caption: None });
+        assert_eq!(
+            g[1],
+            Block::Album {
+                images: vec![1, 2, 3],
+                caption: Some(4)
+            }
+        );
+        assert_eq!(
+            g[2],
+            Block::Album {
+                images: vec![5],
+                caption: None
+            }
+        );
+        assert_eq!(
+            g[3],
+            Block::Album {
+                images: vec![6],
+                caption: None
+            }
+        );
     }
 
     #[test]

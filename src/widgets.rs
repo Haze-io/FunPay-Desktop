@@ -82,39 +82,89 @@ pub fn content(kind: i32, d: &Data) -> (String, String, String, String) {
             let b = d.balance.replace('\u{a0}', " ");
             let b = b.trim();
             let (num, unit) = match b.rsplit_once(' ') {
-                Some((n, u)) if !u.chars().any(|c| c.is_ascii_digit()) => (n.to_string(), u.to_string()),
+                Some((n, u)) if !u.chars().any(|c| c.is_ascii_digit()) => {
+                    (n.to_string(), u.to_string())
+                }
                 _ => (b.to_string(), String::new()),
             };
             let num = if num.is_empty() { "0".to_string() } else { num };
-            let sub = if d.balance_at.is_empty() { "Обновляется...".into() } else { format!("Обновлено в {}", d.balance_at) };
-            ("Баланс".into(), num, if b.is_empty() { "₽".into() } else { unit }, sub)
+            let sub = if d.balance_at.is_empty() {
+                "Обновляется...".into()
+            } else {
+                format!("Обновлено в {}", d.balance_at)
+            };
+            (
+                "Баланс".into(),
+                num,
+                if b.is_empty() { "₽".into() } else { unit },
+                sub,
+            )
         }
         1 => {
             let sub = if d.unread == 0 {
                 "Всё прочитано".to_string()
             } else {
-                let mut s = d.unread_names.iter().take(2).cloned().collect::<Vec<_>>().join(", ");
+                let mut s = d
+                    .unread_names
+                    .iter()
+                    .take(2)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 let rest = d.unread as usize - d.unread_names.len().min(2);
                 if rest > 0 {
                     s.push_str(&format!(" и ещё {rest}"));
                 }
                 s
             };
-            ("Непрочитанные".into(), d.unread.to_string(), String::new(), sub)
+            (
+                "Непрочитанные".into(),
+                d.unread.to_string(),
+                String::new(),
+                sub,
+            )
         }
         2 => match &d.sales {
             Some((n, sum, paid)) => {
-                let mut sub = if *n == 0 { "Пока без продаж".to_string() } else { format!("На {sum}") };
+                let mut sub = if *n == 0 {
+                    "Пока без продаж".to_string()
+                } else {
+                    format!("На {sum}")
+                };
                 if *n > 0 && *paid > 0 {
                     sub = format!("{sub}, ждут выполнения: {paid}");
                 }
-                ("Продажи за сегодня".into(), n.to_string(), String::new(), sub)
+                (
+                    "Продажи за сегодня".into(),
+                    n.to_string(),
+                    String::new(),
+                    sub,
+                )
             }
-            None => ("Продажи за сегодня".into(), "...".into(), String::new(), "Загружаю".into()),
+            None => (
+                "Продажи за сегодня".into(),
+                "...".into(),
+                String::new(),
+                "Загружаю".into(),
+            ),
         },
         _ => match d.lots {
-            Some((on, all)) => ("Лоты".into(), on.to_string(), "активно".into(), if all > on { format!("Из {}, скрыто {}", all, all - on) } else { plural(all, "лот", "лота", "лотов") + " всего" }),
-            None => ("Лоты".into(), "...".into(), String::new(), "Загружаю".into()),
+            Some((on, all)) => (
+                "Лоты".into(),
+                on.to_string(),
+                "активно".into(),
+                if all > on {
+                    format!("Из {}, скрыто {}", all, all - on)
+                } else {
+                    plural(all, "лот", "лота", "лотов") + " всего"
+                },
+            ),
+            None => (
+                "Лоты".into(),
+                "...".into(),
+                String::new(),
+                "Загружаю".into(),
+            ),
         },
     }
 }
@@ -134,10 +184,18 @@ fn fill(w: &WidgetWindow, kind: i32) {
     let (label, big, unit, sub) = content(kind, &d);
     let compact = w.get_size() == 0;
     w.set_kind(kind);
-    w.set_label(if compact { short(kind).into() } else { label.into() });
+    w.set_label(if compact {
+        short(kind).into()
+    } else {
+        label.into()
+    });
     w.set_big(big.into());
     // в компактном у лотов слово "активно" уже в подписи
-    w.set_unit(if compact && kind == 3 { "".into() } else { unit.into() });
+    w.set_unit(if compact && kind == 3 {
+        "".into()
+    } else {
+        unit.into()
+    });
     w.set_sub(sub.into());
 }
 
@@ -211,9 +269,19 @@ fn work_area() -> (i32, i32, i32, i32) {
     }
     #[link(name = "user32")]
     extern "system" {
-        fn SystemParametersInfoW(action: u32, param: u32, pv: *mut core::ffi::c_void, win_ini: u32) -> i32;
+        fn SystemParametersInfoW(
+            action: u32,
+            param: u32,
+            pv: *mut core::ffi::c_void,
+            win_ini: u32,
+        ) -> i32;
     }
-    let mut r = Rect { l: 0, t: 0, r: 1920, b: 1040 };
+    let mut r = Rect {
+        l: 0,
+        t: 0,
+        r: 1920,
+        b: 1040,
+    };
     unsafe {
         SystemParametersInfoW(0x0030, 0, &mut r as *mut Rect as *mut core::ffi::c_void, 0);
     }
@@ -229,7 +297,12 @@ fn work_area() -> (i32, i32, i32, i32) {
 fn default_pos(slot: usize, scale: f32, look: Look) -> (i32, i32) {
     let (_, t, r, _) = work_area();
     let (lw, lh) = look.wh();
-    let (w, h, gap, m) = ((lw * scale) as i32, (lh * scale) as i32, (GAP * scale) as i32, (MARGIN * scale) as i32);
+    let (w, h, gap, m) = (
+        (lw * scale) as i32,
+        (lh * scale) as i32,
+        (GAP * scale) as i32,
+        (MARGIN * scale) as i32,
+    );
     (r - m - w, t + m + slot as i32 * (h + gap))
 }
 
@@ -239,7 +312,12 @@ pub fn round_corners(win: &slint::Window) {
     {
         #[link(name = "dwmapi")]
         extern "system" {
-            fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: *const core::ffi::c_void, size: u32) -> i32;
+            fn DwmSetWindowAttribute(
+                hwnd: isize,
+                attr: u32,
+                value: *const core::ffi::c_void,
+                size: u32,
+            ) -> i32;
         }
         if let Some(h) = desk::hwnd(win) {
             let pref: u32 = 2; // DWMWCP_ROUND
@@ -271,7 +349,15 @@ mod desk {
         fn FindWindowW(class: *const u16, name: *const u16) -> Hwnd;
         fn FindWindowExW(parent: Hwnd, after: Hwnd, class: *const u16, name: *const u16) -> Hwnd;
         fn EnumWindows(cb: extern "system" fn(Hwnd, isize) -> i32, l: isize) -> i32;
-        fn SendMessageTimeoutW(h: Hwnd, msg: u32, w: usize, l: isize, flags: u32, timeout: u32, res: *mut usize) -> isize;
+        fn SendMessageTimeoutW(
+            h: Hwnd,
+            msg: u32,
+            w: usize,
+            l: isize,
+            flags: u32,
+            timeout: u32,
+            res: *mut usize,
+        ) -> isize;
         fn SetParent(child: Hwnd, parent: Hwnd) -> Hwnd;
         fn GetParent(h: Hwnd) -> Hwnd;
         fn IsWindow(h: Hwnd) -> i32;
@@ -356,7 +442,11 @@ mod desk {
     fn style_tool(h: Hwnd) {
         unsafe {
             let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
-            SetWindowLongPtrW(h, GWL_EXSTYLE, (ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) & !WS_EX_APPWINDOW);
+            SetWindowLongPtrW(
+                h,
+                GWL_EXSTYLE,
+                (ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) & !WS_EX_APPWINDOW,
+            );
         }
     }
 
@@ -373,7 +463,15 @@ mod desk {
             }
             let mut r = Rect::default();
             GetWindowRect(layer, &mut r);
-            SetWindowPos(h, HWND_TOP, x - r.l, y - r.t, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+            SetWindowPos(
+                h,
+                HWND_TOP,
+                x - r.l,
+                y - r.t,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED,
+            );
         }
         true
     }
@@ -387,7 +485,15 @@ mod desk {
                 let st = GetWindowLongPtrW(h, GWL_STYLE);
                 SetWindowLongPtrW(h, GWL_STYLE, (st & !WS_CHILD) | WS_POPUP);
             }
-            SetWindowPos(h, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
+            SetWindowPos(
+                h,
+                HWND_TOPMOST,
+                x,
+                y,
+                0,
+                0,
+                SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED,
+            );
         }
     }
 
@@ -459,7 +565,10 @@ pub fn sync(list: &[WidgetCfg], top: bool, look: Look, scale: f32, force: bool) 
     WIDS.with(|ws| {
         let mut ws = ws.borrow_mut();
         ws.retain(|w| {
-            let keep = list.iter().any(|c| c.kind == w.kind) && !top_changed && !force && w.win.get_size() == look.size;
+            let keep = list.iter().any(|c| c.kind == w.kind)
+                && !top_changed
+                && !force
+                && w.win.get_size() == look.size;
             if !keep {
                 let _ = w.win.hide();
             }
@@ -474,7 +583,9 @@ pub fn sync(list: &[WidgetCfg], top: bool, look: Look, scale: f32, force: bool) 
         if exists {
             continue;
         }
-        let Ok(win) = WidgetWindow::new() else { continue };
+        let Ok(win) = WidgetWindow::new() else {
+            continue;
+        };
         win.set_size(look.size);
         fill(&win, c.kind);
         apply_look(&win, look);
@@ -482,7 +593,11 @@ pub fn sync(list: &[WidgetCfg], top: bool, look: Look, scale: f32, force: bool) 
         let kind = c.kind;
         win.on_clicked(move || {
             // клик сразу после перетаскивания не считаем
-            if DRAG_AT.with(|d| d.borrow().map(|t| t.elapsed() < Duration::from_millis(400)).unwrap_or(false)) {
+            if DRAG_AT.with(|d| {
+                d.borrow()
+                    .map(|t| t.elapsed() < Duration::from_millis(400))
+                    .unwrap_or(false)
+            }) {
                 return;
             }
             if EDIT.load(Ordering::Relaxed) {
@@ -502,12 +617,19 @@ pub fn sync(list: &[WidgetCfg], top: bool, look: Look, scale: f32, force: bool) 
         });
         win.on_closed(move || crate::ui::post(move |u| u.widget_toggle(kind, false)));
         let pos = c.pos.unwrap_or_else(|| default_pos(slot, scale, look));
-        win.window().set_position(slint::PhysicalPosition::new(pos.0, pos.1));
+        win.window()
+            .set_position(slint::PhysicalPosition::new(pos.0, pos.1));
         CREATING.store(true, Ordering::Relaxed);
         let _ = win.show();
         CREATING.store(false, Ordering::Relaxed);
-        win.window().set_position(slint::PhysicalPosition::new(pos.0, pos.1));
-        let mut wid = Wid { kind, win, last_pos: pos, embedded: false };
+        win.window()
+            .set_position(slint::PhysicalPosition::new(pos.0, pos.1));
+        let mut wid = Wid {
+            kind,
+            win,
+            last_pos: pos,
+            embedded: false,
+        };
         // сначала окно встаёт на место (в рабочий стол), и только потом появляется карточка
         place(&mut wid, scale);
         let weak = wid.win.as_weak();
@@ -557,56 +679,62 @@ fn ensure_timer(scale: f32) {
             return;
         }
         let timer = slint::Timer::default();
-        timer.start(slint::TimerMode::Repeated, Duration::from_millis(500), move || {
-            let n = TICKS.with(|t| {
-                let v = t.get() + 1;
-                t.set(v);
-                v
-            });
-            // передвинутые окна (только когда они обычные окна)
-            let moved: Vec<(i32, (i32, i32))> = WIDS.with(|ws| {
-                let mut out = Vec::new();
-                for w in ws.borrow_mut().iter_mut() {
-                    if w.embedded {
-                        continue;
-                    }
-                    let p = w.win.window().position();
-                    let p = (p.x, p.y);
-                    if p != w.last_pos {
-                        w.last_pos = p;
-                        out.push((w.kind, p));
-                    }
-                }
-                out
-            });
-            if n % 20 == 0 {
-                #[cfg(windows)]
-                {
-                    let wall = crate::wallpaper::changed();
-                    let mut lost = false;
-                    WIDS.with(|ws| {
-                        for w in ws.borrow_mut().iter_mut() {
-                            let Some(h) = desk::hwnd(w.win.window()) else { continue };
-                            if !desk::alive(h) {
-                                lost = true;
-                                continue;
-                            }
-                            // проводник перезапустили или поменяли обои: встраиваем заново
-                            if w.embedded && (!desk::still_embedded(h) || wall) {
-                                place(w, scale);
-                            }
+        timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(500),
+            move || {
+                let n = TICKS.with(|t| {
+                    let v = t.get() + 1;
+                    t.set(v);
+                    v
+                });
+                // передвинутые окна (только когда они обычные окна)
+                let moved: Vec<(i32, (i32, i32))> = WIDS.with(|ws| {
+                    let mut out = Vec::new();
+                    for w in ws.borrow_mut().iter_mut() {
+                        if w.embedded {
+                            continue;
                         }
-                    });
-                    if lost {
-                        crate::ui::post(|u| u.widgets_rebuild());
+                        let p = w.win.window().position();
+                        let p = (p.x, p.y);
+                        if p != w.last_pos {
+                            w.last_pos = p;
+                            out.push((w.kind, p));
+                        }
+                    }
+                    out
+                });
+                if n % 20 == 0 {
+                    #[cfg(windows)]
+                    {
+                        let wall = crate::wallpaper::changed();
+                        let mut lost = false;
+                        WIDS.with(|ws| {
+                            for w in ws.borrow_mut().iter_mut() {
+                                let Some(h) = desk::hwnd(w.win.window()) else {
+                                    continue;
+                                };
+                                if !desk::alive(h) {
+                                    lost = true;
+                                    continue;
+                                }
+                                // проводник перезапустили или поменяли обои: встраиваем заново
+                                if w.embedded && (!desk::still_embedded(h) || wall) {
+                                    place(w, scale);
+                                }
+                            }
+                        });
+                        if lost {
+                            crate::ui::post(|u| u.widgets_rebuild());
+                        }
                     }
                 }
-            }
-            if n % 4 == 0 || !moved.is_empty() {
-                // заодно подхватываем тему программы
-                crate::ui::post(move |u| u.widgets_moved(moved));
-            }
-        });
+                if n % 4 == 0 || !moved.is_empty() {
+                    // заодно подхватываем тему программы
+                    crate::ui::post(move |u| u.widgets_moved(moved));
+                }
+            },
+        );
         *t.borrow_mut() = Some(timer);
     });
 }
@@ -620,7 +748,14 @@ mod tests {
     use super::*;
     #[test]
     fn texts() {
-        let d = Data { balance: "12 480 ₽".into(), balance_at: "14:20".into(), unread: 3, unread_names: vec!["Ivan".into(), "keys".into(), "x".into()], sales: Some((5, "1 250 ₽".into(), 2)), lots: Some((42, 50)) };
+        let d = Data {
+            balance: "12 480 ₽".into(),
+            balance_at: "14:20".into(),
+            unread: 3,
+            unread_names: vec!["Ivan".into(), "keys".into(), "x".into()],
+            sales: Some((5, "1 250 ₽".into(), 2)),
+            lots: Some((42, 50)),
+        };
         assert_eq!(content(0, &d).1, "12 480");
         assert_eq!(content(0, &d).2, "₽");
         assert_eq!(content(1, &d).3, "Ivan, keys и ещё 1");

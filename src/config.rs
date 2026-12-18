@@ -1,4 +1,4 @@
-//! Настройки и сессия на диске: %APPDATA%\FunPayTools\desktop.json
+//! Настройки и сессия на диске: каталог конфигурации пользователя/FunPayTools/desktop.json
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -66,7 +66,7 @@ pub struct Config {
     pub accounts: Vec<SavedAccount>,
     /// При закрытии прятаться в трей и продолжать ловить сообщения
     pub keep_background: bool,
-    /// Запускать вместе с Windows (в фоне)
+    /// Запускать вместе с системой
     pub autostart: bool,
     /// Подсказка «работаю в фоне» уже показана
     pub bg_hint_shown: bool,
@@ -117,7 +117,16 @@ fn vol80() -> i32 {
 
 impl Default for PopupCfg {
     fn default() -> Self {
-        Self { custom: true, corner: 3, count: 3, show_icon: true, show_name: true, show_text: true, in_focus: false, volume: 80 }
+        Self {
+            custom: true,
+            corner: 3,
+            count: 3,
+            show_icon: true,
+            show_name: true,
+            show_text: true,
+            in_focus: false,
+            volume: 80,
+        }
     }
 }
 
@@ -143,7 +152,11 @@ pub struct WidgetStyle {
 
 impl Default for WidgetStyle {
     fn default() -> Self {
-        Self { size: 1, theme: 0, opacity: 92 }
+        Self {
+            size: 1,
+            theme: 0,
+            opacity: 92,
+        }
     }
 }
 

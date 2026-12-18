@@ -45,7 +45,11 @@ pub fn fetch_bytes(client: &reqwest::blocking::Client, url: &str) -> Option<Vec<
             return Some(b);
         }
     }
-    let r = client.get(url).header("Referer", "https://funpay.com/").send().ok()?;
+    let r = client
+        .get(url)
+        .header("Referer", "https://funpay.com/")
+        .send()
+        .ok()?;
     if !r.status().is_success() {
         return None;
     }
@@ -93,7 +97,10 @@ impl ImgLoader {
     where
         F: Fn(Decoded) + Send + Sync + 'static,
     {
-        let (tx, rx): (Sender<(String, String, u32)>, Receiver<(String, String, u32)>) = channel();
+        let (tx, rx): (
+            Sender<(String, String, u32)>,
+            Receiver<(String, String, u32)>,
+        ) = channel();
         let rx = Arc::new(Mutex::new(rx));
         let on_done = Arc::new(on_done);
         let inflight = Arc::new(Mutex::new(HashSet::new()));
@@ -109,12 +116,23 @@ impl ImgLoader {
                         if let Some((buf, w, h)) = decode(&bytes, max) {
                             // гифки в переписке и в просмотре: лист кадров, аватарки остаются статичными
                             let anim = if max > 256 {
-                                let (side, budget) = if max >= 2000 { (1280, 30_000_000) } else { (560, 6_000_000) };
-                                crate::anim::sheet(&bytes, side, budget, &|i| i).map(|s| (s.buf, s.info))
+                                let (side, budget) = if max >= 2000 {
+                                    (1280, 30_000_000)
+                                } else {
+                                    (560, 6_000_000)
+                                };
+                                crate::anim::sheet(&bytes, side, budget, &|i| i)
+                                    .map(|s| (s.buf, s.info))
                             } else {
                                 None
                             };
-                            on_done(Decoded { key: k.clone(), buf, w, h, anim });
+                            on_done(Decoded {
+                                key: k.clone(),
+                                buf,
+                                w,
+                                h,
+                                anim,
+                            });
                         }
                     }
                 }

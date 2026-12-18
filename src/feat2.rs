@@ -33,8 +33,14 @@ fn abs(u: &str) -> String {
 
 pub fn parse_catalog(text: &str) -> Vec<CatalogTheme> {
     let v: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
-    let arr = v.as_array().cloned().or_else(|| v.get("themes").and_then(|t| t.as_array()).cloned()).unwrap_or_default();
-    let s = |o: &serde_json::Value, k: &str| o.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let arr = v
+        .as_array()
+        .cloned()
+        .or_else(|| v.get("themes").and_then(|t| t.as_array()).cloned())
+        .unwrap_or_default();
+    let s = |o: &serde_json::Value, k: &str| {
+        o.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string()
+    };
     arr.iter()
         .filter_map(|o| {
             let file = s(o, "file");
@@ -42,7 +48,11 @@ pub fn parse_catalog(text: &str) -> Vec<CatalogTheme> {
                 return None;
             }
             Some(CatalogTheme {
-                id: if s(o, "id").is_empty() { file.clone() } else { s(o, "id") },
+                id: if s(o, "id").is_empty() {
+                    file.clone()
+                } else {
+                    s(o, "id")
+                },
                 name: s(o, "name"),
                 desc: s(o, "desc"),
                 author: s(o, "author"),
@@ -54,7 +64,9 @@ pub fn parse_catalog(text: &str) -> Vec<CatalogTheme> {
 }
 
 fn hex(c: &str) -> Color {
-    crate::templates::parse_hex(c).map(|(r, g, b)| Color::from_rgb_u8(r, g, b)).unwrap_or(Color::from_rgb_u8(0x2F, 0x80, 0xED))
+    crate::templates::parse_hex(c)
+        .map(|(r, g, b)| Color::from_rgb_u8(r, g, b))
+        .unwrap_or(Color::from_rgb_u8(0x2F, 0x80, 0xED))
 }
 
 impl Ui {
@@ -84,7 +96,13 @@ impl Ui {
     }
 
     fn inactive(&self) -> Vec<MyLot> {
-        self.cfg.lock().unwrap().inactive_lots.get(&self.me.id).cloned().unwrap_or_default()
+        self.cfg
+            .lock()
+            .unwrap()
+            .inactive_lots
+            .get(&self.me.id)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn set_inactive(&mut self, f: impl FnOnce(&mut Vec<MyLot>)) {
@@ -103,7 +121,8 @@ impl Ui {
         match res {
             Ok(mut v) => {
                 // выключенные FunPay не показывает: добавляем запомненные
-                let live: std::collections::HashSet<String> = v.iter().map(|l| l.id.clone()).collect();
+                let live: std::collections::HashSet<String> =
+                    v.iter().map(|l| l.id.clone()).collect();
                 self.set_inactive(|list| list.retain(|l| !live.contains(&l.id)));
                 for l in self.inactive() {
                     v.push(MyLot { active: false, ..l });
@@ -121,10 +140,18 @@ impl Ui {
         let q = self.ext.lots_query.trim().to_lowercase();
         let filter = self.ext.lots_filter;
         let all = &self.ext.lots;
-        let (on, off, auto) = (all.iter().filter(|l| l.active).count(), all.iter().filter(|l| !l.active).count(), all.iter().filter(|l| l.auto).count());
+        let (on, off, auto) = (
+            all.iter().filter(|l| l.active).count(),
+            all.iter().filter(|l| !l.active).count(),
+            all.iter().filter(|l| l.auto).count(),
+        );
         let list: Vec<&MyLot> = all
             .iter()
-            .filter(|l| q.is_empty() || l.title.to_lowercase().contains(&q) || l.category.to_lowercase().contains(&q))
+            .filter(|l| {
+                q.is_empty()
+                    || l.title.to_lowercase().contains(&q)
+                    || l.category.to_lowercase().contains(&q)
+            })
             .filter(|l| match filter {
                 1 => l.active,
                 2 => !l.active,
@@ -218,7 +245,10 @@ impl Ui {
         });
         self.ext.lot_lang = 0;
         let cat = self.lot(&id).map(|l| l.category).unwrap_or_default();
-        let price = self.lot(&id).map(|l| fmt_price(&l.price)).unwrap_or_default();
+        let price = self
+            .lot(&id)
+            .map(|l| fmt_price(&l.price))
+            .unwrap_or_default();
         let (game, _) = split_category(&cat);
         let (c1, c2) = crate::ui::pair(&game);
         let mono = monogram(&game);
@@ -262,14 +292,29 @@ impl Ui {
 
     /// Поля для редактора по вкладкам: скрытые не показываем, условные по текущим значениям.
     pub fn rebuild_lot_fields(&mut self) {
-        let Some(f) = self.ext.lot_form.as_ref() else { return };
+        let Some(f) = self.ext.lot_form.as_ref() else {
+            return;
+        };
         let lang = if self.ext.lot_lang == 1 { "en" } else { "ru" };
         let cur = f.currency.clone();
-        let fields: Vec<&crate::lots::Field> = f.fields.iter().filter(|x| x.kind != "hidden" && f.visible(x)).collect();
+        let fields: Vec<&crate::lots::Field> = f
+            .fields
+            .iter()
+            .filter(|x| x.kind != "hidden" && f.visible(x))
+            .collect();
         let has_en = fields.iter().any(|x| field_lang(x) == "en");
         let row = |x: &crate::lots::Field| -> LotFieldRow {
-            let opts: Vec<SharedString> = x.options.iter().map(|(_, l)| SharedString::from(if l.is_empty() { "-" } else { l.as_str() })).collect();
-            let sel = x.options.iter().position(|(v, _)| *v == x.value).map(|i| i as i32).unwrap_or(0);
+            let opts: Vec<SharedString> = x
+                .options
+                .iter()
+                .map(|(_, l)| SharedString::from(if l.is_empty() { "-" } else { l.as_str() }))
+                .collect();
+            let sel = x
+                .options
+                .iter()
+                .position(|(v, _)| *v == x.value)
+                .map(|i| i as i32)
+                .unwrap_or(0);
             let mut label = crate::lots::nice_label(x);
             // язык и так виден по переключателю
             for suf in [" (RU)", " (EN)"] {
@@ -284,22 +329,41 @@ impl Ui {
                 label: label.into(),
                 value: x.value.clone().into(),
                 hint: x.hint.clone().into(),
-                placeholder: if x.name == "price" && x.placeholder.is_empty() { cur.clone().into() } else { x.placeholder.clone().into() },
+                placeholder: if x.name == "price" && x.placeholder.is_empty() {
+                    cur.clone().into()
+                } else {
+                    x.placeholder.clone().into()
+                },
                 options: model(opts),
                 sel,
             }
         };
-        let (mut main, mut flags, mut text, mut params, mut after) = (vec![], vec![], vec![], vec![], vec![]);
+        let (mut main, mut flags, mut text, mut params, mut after) =
+            (vec![], vec![], vec![], vec![], vec![]);
         for x in &fields {
             let n = x.name.as_str();
             let l = field_lang(x);
             if n == "price" || n == "amount" {
                 main.push((if n == "price" { 0 } else { 1 }, row(x)));
             } else if matches!(n, "active" | "auto_delivery" | "deactivate_after_sale") {
-                flags.push((match n { "active" => 0, "auto_delivery" => 1, _ => 2 }, row(x)));
+                flags.push((
+                    match n {
+                        "active" => 0,
+                        "auto_delivery" => 1,
+                        _ => 2,
+                    },
+                    row(x),
+                ));
             } else if n.starts_with("fields[summary]") || n.starts_with("fields[desc]") {
                 if l.is_empty() || l == lang {
-                    text.push((if n.starts_with("fields[summary]") { 0 } else { 1 }, row(x)));
+                    text.push((
+                        if n.starts_with("fields[summary]") {
+                            0
+                        } else {
+                            1
+                        },
+                        row(x),
+                    ));
                 }
             } else if n.starts_with("fields[payment_msg]") || n.starts_with("secrets") {
                 if l.is_empty() || l == lang || n.starts_with("secrets") {
@@ -313,7 +377,13 @@ impl Ui {
             v.sort_by_key(|x| x.0);
             model(v.into_iter().map(|x| x.1).collect())
         };
-        let (main, flags, text, params, after) = (sorted(main), sorted(flags), sorted(text), sorted(params), sorted(after));
+        let (main, flags, text, params, after) = (
+            sorted(main),
+            sorted(flags),
+            sorted(text),
+            sorted(params),
+            sorted(after),
+        );
         let lang_i = self.ext.lot_lang;
         self.st(|s| {
             s.set_lot_main(main);
@@ -329,10 +399,23 @@ impl Ui {
 
     /// Живое превью в шапке редактора: цена из поля.
     fn lot_preview(&mut self) {
-        let Some(f) = self.ext.lot_form.as_ref() else { return };
-        let price = f.get("price").map(|x| x.value.trim().to_string()).unwrap_or_default();
-        let cur = if f.currency.is_empty() { "₽".to_string() } else { f.currency.clone() };
-        let text = if price.is_empty() { String::new() } else { fmt_price(&format!("{price} {cur}")) };
+        let Some(f) = self.ext.lot_form.as_ref() else {
+            return;
+        };
+        let price = f
+            .get("price")
+            .map(|x| x.value.trim().to_string())
+            .unwrap_or_default();
+        let cur = if f.currency.is_empty() {
+            "₽".to_string()
+        } else {
+            f.currency.clone()
+        };
+        let text = if price.is_empty() {
+            String::new()
+        } else {
+            fmt_price(&format!("{price} {cur}"))
+        };
         self.st(|s| s.set_lot_prev_price(text.into()));
     }
 
@@ -342,7 +425,9 @@ impl Ui {
     }
 
     pub fn lot_field(&mut self, name: String, value: String) {
-        let Some(f) = self.ext.lot_form.as_mut() else { return };
+        let Some(f) = self.ext.lot_form.as_mut() else {
+            return;
+        };
         let kind = f.get(&name).map(|x| x.kind.clone()).unwrap_or_default();
         f.set(&name, &value);
         // от чекбоксов могут зависеть другие поля
@@ -354,8 +439,16 @@ impl Ui {
     }
 
     pub fn lot_pick(&mut self, name: String, idx: i32) {
-        let Some(f) = self.ext.lot_form.as_mut() else { return };
-        let Some(v) = f.get(&name).and_then(|x| x.options.get(idx.max(0) as usize)).map(|o| o.0.clone()) else { return };
+        let Some(f) = self.ext.lot_form.as_mut() else {
+            return;
+        };
+        let Some(v) = f
+            .get(&name)
+            .and_then(|x| x.options.get(idx.max(0) as usize))
+            .map(|o| o.0.clone())
+        else {
+            return;
+        };
         let before: Vec<bool> = f.fields.iter().map(|x| f.visible(x)).collect();
         f.set(&name, &v);
         let after: Vec<bool> = f.fields.iter().map(|x| f.visible(x)).collect();
@@ -365,9 +458,14 @@ impl Ui {
     }
 
     pub fn lot_save(&mut self) {
-        let Some(f) = self.ext.lot_form.clone() else { return };
+        let Some(f) = self.ext.lot_form.clone() else {
+            return;
+        };
         let id = self.st(|s| s.get_lot_id().to_string()).unwrap_or_default();
-        if f.get("price").map(|p| p.value.trim().is_empty()).unwrap_or(false) {
+        if f.get("price")
+            .map(|p| p.value.trim().is_empty())
+            .unwrap_or(false)
+        {
             self.st(|s| s.set_lot_status("Укажите цену".into()));
             return;
         }
@@ -382,7 +480,12 @@ impl Ui {
         self.st(|s| s.set_lot_busy(false));
         match res {
             Ok(()) => {
-                let active = self.ext.lot_form.as_ref().map(|f| matches!(f.value("active").as_str(), "on" | "1" | "true")).unwrap_or(true);
+                let active = self
+                    .ext
+                    .lot_form
+                    .as_ref()
+                    .map(|f| matches!(f.value("active").as_str(), "on" | "1" | "true"))
+                    .unwrap_or(true);
                 if let Some(l) = self.lot(&id) {
                     if active {
                         self.set_inactive(|v| v.retain(|x| x.id != id));
@@ -428,7 +531,11 @@ impl Ui {
                         });
                     }
                 }
-                self.toast(if on { "Лот включён" } else { "Лот выключен" });
+                self.toast(if on {
+                    "Лот включён"
+                } else {
+                    "Лот выключен"
+                });
             }
             Err(e) => {
                 if let Some(l) = self.ext.lots.iter_mut().find(|l| l.id == id) {
@@ -473,7 +580,11 @@ impl Ui {
     }
 
     pub fn lot_web(&mut self, id: String) {
-        let url = if id.is_empty() { format!("https://funpay.com/users/{}/", self.me.id) } else { format!("https://funpay.com/lots/offerEdit?offer={id}") };
+        let url = if id.is_empty() {
+            format!("https://funpay.com/users/{}/", self.me.id)
+        } else {
+            format!("https://funpay.com/lots/offerEdit?offer={id}")
+        };
         self.open_url(url);
     }
 
@@ -525,7 +636,9 @@ impl Ui {
                 self.rebuild_themes();
             }
             None => {
-                self.st(|s| s.set_themes_error("Каталог тем не загрузился, проверьте интернет".into()));
+                self.st(|s| {
+                    s.set_themes_error("Каталог тем не загрузился, проверьте интернет".into())
+                });
             }
         }
     }
@@ -536,7 +649,11 @@ impl Ui {
             .iter()
             .enumerate()
             .map(|(i, t)| {
-                let im = if t.preview.is_empty() { None } else { self.img(&t.preview, THUMB).1 };
+                let im = if t.preview.is_empty() {
+                    None
+                } else {
+                    self.img(&t.preview, THUMB).1
+                };
                 let (c1, c2) = crate::ui::pair(&format!("{}{i}", t.id));
                 ThemeCard {
                     id: t.id.clone().into(),
@@ -555,7 +672,12 @@ impl Ui {
 
     /// Картинка превью темы догрузилась.
     pub fn theme_preview_ready(&mut self, key: &str) {
-        if self.ext.catalog.iter().any(|t| !t.preview.is_empty() && crate::imgcache::key(THUMB, &t.preview) == key) {
+        if self
+            .ext
+            .catalog
+            .iter()
+            .any(|t| !t.preview.is_empty() && crate::imgcache::key(THUMB, &t.preview) == key)
+        {
             self.rebuild_themes();
         }
     }
@@ -564,11 +686,18 @@ impl Ui {
         if self.demo {
             eprintln!("theme_apply {id}");
         }
-        let Some(t) = self.ext.catalog.iter().find(|t| t.id == id).cloned() else { return };
+        let Some(t) = self.ext.catalog.iter().find(|t| t.id == id).cloned() else {
+            return;
+        };
         self.st(|s| s.set_theme_applying(id.clone().into()));
         std::thread::spawn(move || {
             let c = crate::fp::http_client_follow(30);
-            let text = c.get(&t.file).send().ok().filter(|r| r.status().is_success()).and_then(|r| r.text().ok());
+            let text = c
+                .get(&t.file)
+                .send()
+                .ok()
+                .filter(|r| r.status().is_success())
+                .and_then(|r| r.text().ok());
             let res = match text {
                 Some(txt) => crate::tgtheme::from_fptheme(&txt, &t.name).map(|x| x.0),
                 None => Err("Тема не скачалась".into()),
@@ -655,7 +784,13 @@ impl Ui {
 
     pub fn ct_apply(&mut self) {
         let t = self.ct_collect();
-        for (n, v) in [("Фон 1", &t.bg_color1), ("Фон 2", &t.bg_color2), ("Панели", &t.container_bg_color), ("Текст", &t.text_color), ("Акцент", &t.link_color)] {
+        for (n, v) in [
+            ("Фон 1", &t.bg_color1),
+            ("Фон 2", &t.bg_color2),
+            ("Панели", &t.container_bg_color),
+            ("Текст", &t.text_color),
+            ("Акцент", &t.link_color),
+        ] {
             if crate::templates::parse_hex(v).is_none() {
                 self.toast(&format!("{n}: цвет в виде #RRGGBB"));
                 return;
@@ -675,11 +810,20 @@ impl Ui {
     }
 
     fn ct_load_image(&mut self, src: &str) {
-        let bytes = if src.is_empty() || src.starts_with("http") || src.starts_with("data:") { None } else { std::fs::read(src).ok() };
+        let bytes = if src.is_empty() || src.starts_with("http") || src.starts_with("data:") {
+            None
+        } else {
+            std::fs::read(src).ok()
+        };
         let img = bytes.as_ref().and_then(|b| crate::imgcache::decode(b, 640));
         // превью стекла: размытая копия первого кадра
-        let glass = bytes.as_ref().and_then(|b| image::load_from_memory(b).ok()).map(|i| crate::feat3::glass_of(&i.to_rgba8(), 8.0));
-        let anim = bytes.as_ref().and_then(|b| crate::anim::sheet(b, 480, 4_000_000, &|i| i));
+        let glass = bytes
+            .as_ref()
+            .and_then(|b| image::load_from_memory(b).ok())
+            .map(|i| crate::feat3::glass_of(&i.to_rgba8(), 8.0));
+        let anim = bytes
+            .as_ref()
+            .and_then(|b| crate::anim::sheet(b, 480, 4_000_000, &|i| i));
         self.st(|s| {
             s.set_ct_has_img(img.is_some());
             s.set_ct_anim(Default::default());
@@ -697,8 +841,16 @@ impl Ui {
     }
 
     pub fn ct_pick_image(&mut self) {
-        let Some(path) = rfd::FileDialog::new().set_title("Картинка фона").add_filter("Картинки", &["png", "jpg", "jpeg", "webp", "bmp", "gif"]).pick_file() else { return };
-        let Ok(bytes) = std::fs::read(&path) else { return };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Картинка фона")
+            .add_filter("Картинки", &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
+            .pick_file()
+        else {
+            return;
+        };
+        let Ok(bytes) = std::fs::read(&path) else {
+            return;
+        };
         if image::load_from_memory(&bytes).is_err() {
             self.toast("Это не похоже на картинку");
             return;
@@ -728,7 +880,10 @@ impl Ui {
     /// Сохранить свою тему в .fptheme (картинка встраивается в файл).
     pub fn ct_export(&mut self) {
         let mut t = self.ct_collect();
-        if !t.bg_image.is_empty() && !t.bg_image.starts_with("http") && !t.bg_image.starts_with("data:") {
+        if !t.bg_image.is_empty()
+            && !t.bg_image.starts_with("http")
+            && !t.bg_image.starts_with("data:")
+        {
             if let Ok(b) = std::fs::read(&t.bg_image) {
                 use base64::Engine;
                 let mime = match image::guess_format(&b) {
@@ -737,11 +892,24 @@ impl Ui {
                     Ok(image::ImageFormat::WebP) => "image/webp",
                     _ => "image/jpeg",
                 };
-                t.bg_image = format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(b));
+                t.bg_image = format!(
+                    "data:{mime};base64,{}",
+                    base64::engine::general_purpose::STANDARD.encode(b)
+                );
             }
         }
-        let Some(path) = rfd::FileDialog::new().set_title("Сохранить тему").set_file_name("my-theme.fptheme").add_filter("Тема FunPay Tools", &["fptheme"]).save_file() else { return };
-        match serde_json::to_string_pretty(&t).ok().map(|s| std::fs::write(&path, s)) {
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Сохранить тему")
+            .set_file_name("my-theme.fptheme")
+            .add_filter("Тема FunPay Tools", &["fptheme"])
+            .save_file()
+        else {
+            return;
+        };
+        match serde_json::to_string_pretty(&t)
+            .ok()
+            .map(|s| std::fs::write(&path, s))
+        {
             Some(Ok(())) => self.toast("Тема сохранена в файл"),
             _ => self.toast("Не удалось сохранить файл"),
         }
@@ -758,7 +926,10 @@ pub fn split_category(cat: &str) -> (String, String) {
 
 /// Монограмма игры для обложки: Hollow Knight → HK, Dota 2 → D2, Spotify → SP.
 pub fn monogram(game: &str) -> String {
-    let words: Vec<&str> = game.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    let words: Vec<&str> = game
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
     let up = |s: &str, n: usize| s.chars().take(n).collect::<String>().to_uppercase();
     match words.len() {
         0 => "?".into(),
@@ -770,9 +941,18 @@ pub fn monogram(game: &str) -> String {
 /// Цена коротко: 850.001426 ₽ → 850 ₽, 150.1222 ₽ → 150.12 ₽, 1190 → 1 190.
 pub fn fmt_price(raw: &str) -> String {
     let raw = raw.trim();
-    let num: String = raw.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect::<String>().replace(',', ".");
-    let cur: String = raw.chars().filter(|c| !(c.is_ascii_digit() || *c == '.' || *c == ',' || c.is_whitespace())).collect();
-    let Ok(v) = num.parse::<f64>() else { return raw.to_string() };
+    let num: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',')
+        .collect::<String>()
+        .replace(',', ".");
+    let cur: String = raw
+        .chars()
+        .filter(|c| !(c.is_ascii_digit() || *c == '.' || *c == ',' || c.is_whitespace()))
+        .collect();
+    let Ok(v) = num.parse::<f64>() else {
+        return raw.to_string();
+    };
     let cents = (v * 100.0).round() as i64;
     let (whole, frac) = (cents / 100, cents % 100);
     let digits = whole.to_string();
@@ -790,7 +970,11 @@ pub fn fmt_price(raw: &str) -> String {
             out.pop();
         }
     }
-    if cur.is_empty() { out } else { format!("{out} {cur}") }
+    if cur.is_empty() {
+        out
+    } else {
+        format!("{out} {cur}")
+    }
 }
 
 fn field_lang(x: &crate::lots::Field) -> &str {
@@ -831,8 +1015,13 @@ mod tests {
 
     #[test]
     fn catalog_both_shapes() {
-        let a = parse_catalog(r#"[{"id":"x","name":"X","file":"themes/x.fptheme","preview":"previews/x.jpg"}]"#);
-        assert_eq!(a[0].file, "https://raw.githubusercontent.com/XaviersDev/fpt-themes/main/themes/x.fptheme");
+        let a = parse_catalog(
+            r#"[{"id":"x","name":"X","file":"themes/x.fptheme","preview":"previews/x.jpg"}]"#,
+        );
+        assert_eq!(
+            a[0].file,
+            "https://raw.githubusercontent.com/XaviersDev/fpt-themes/main/themes/x.fptheme"
+        );
         let b = parse_catalog(r#"{"themes":[{"name":"Y","file":"https://e.com/y.fptheme"}]}"#);
         assert_eq!(b[0].id, "https://e.com/y.fptheme");
     }

@@ -1,9 +1,9 @@
 //! Статистика продаж, подробности операций, отложенные сообщения и режим "Не беспокоить".
 
+use crate::config::Scheduled;
 use crate::money::SalesStats;
 use crate::ui::Ui;
 use crate::worker::Cmd;
-use crate::config::Scheduled;
 use crate::{SchedRow, StatTile, KV};
 use slint::{ModelRc, VecModel};
 use std::rc::Rc;
@@ -13,7 +13,12 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
 }
 
 fn tile(label: &str, value: &str, sub: &str, long: bool) -> StatTile {
-    StatTile { label: label.into(), value: value.into(), sub: sub.into(), long }
+    StatTile {
+        label: label.into(),
+        value: value.into(),
+        sub: sub.into(),
+        long,
+    }
 }
 
 pub fn tiles(s: &SalesStats) -> Vec<StatTile> {
@@ -22,7 +27,12 @@ pub fn tiles(s: &SalesStats) -> Vec<StatTile> {
         tile("ЗАРАБОТАНО", &s.earned, "", false),
         tile("СРЕДНИЙ ЧЕК", &s.avg, "", false),
         tile("ЗАКРЫТО", &s.closed.to_string(), "", false),
-        tile("В ОЖИДАНИИ ПОДТВЕРЖДЕНИЯ", &s.pending.to_string(), if s.pending > 0 { &s.pending_sum } else { "" }, false),
+        tile(
+            "В ОЖИДАНИИ ПОДТВЕРЖДЕНИЯ",
+            &s.pending.to_string(),
+            if s.pending > 0 { &s.pending_sum } else { "" },
+            false,
+        ),
         tile("ВОЗВРАТЫ", &s.refunds.to_string(), "", false),
         tile("УНИКАЛЬНЫХ ПОКУПАТЕЛЕЙ", &s.buyers.to_string(), "", false),
         tile("САМЫЙ АКТИВНЫЙ ПОКУПАТЕЛЬ", &s.top_buyer, "", true),
@@ -73,12 +83,13 @@ impl Ui {
         }
         match res {
             Ok((st, note)) => self.show_stats(&st, &note),
-            Err(e) => self.st(|s| {
-                s.set_stats_loading(false);
-                s.set_stats_tiles(model(vec![]));
-                s.set_stats_note(e.into());
-            })
-            .unwrap_or(()),
+            Err(e) => self
+                .st(|s| {
+                    s.set_stats_loading(false);
+                    s.set_stats_tiles(model(vec![]));
+                    s.set_stats_note(e.into());
+                })
+                .unwrap_or(()),
         }
     }
 
@@ -108,13 +119,23 @@ impl Ui {
         }
     }
 
-    pub fn txn_loaded(&mut self, gen: u64, res: Result<(String, Vec<(String, String)>, String), String>) {
+    pub fn txn_loaded(
+        &mut self,
+        gen: u64,
+        res: Result<(String, Vec<(String, String)>, String), String>,
+    ) {
         if gen != self.ext.txn_gen {
             return;
         }
         match res {
             Ok((title, rows, link)) => {
-                let rows: Vec<KV> = rows.into_iter().map(|(k, v)| KV { k: k.into(), v: v.into() }).collect();
+                let rows: Vec<KV> = rows
+                    .into_iter()
+                    .map(|(k, v)| KV {
+                        k: k.into(),
+                        v: v.into(),
+                    })
+                    .collect();
                 self.st(|s| {
                     s.set_txn_title(title.into());
                     s.set_txn_rows(model(rows));
@@ -122,11 +143,12 @@ impl Ui {
                     s.set_txn_loading(false);
                 });
             }
-            Err(e) => self.st(|s| {
-                s.set_txn_error(e.into());
-                s.set_txn_loading(false);
-            })
-            .unwrap_or(()),
+            Err(e) => self
+                .st(|s| {
+                    s.set_txn_error(e.into());
+                    s.set_txn_loading(false);
+                })
+                .unwrap_or(()),
         }
     }
 
@@ -145,8 +167,13 @@ impl Ui {
     }
 
     pub fn sched_add(&mut self, preset: i32) {
-        let Some((cur_id, cur_title)) = self.cur.as_ref().map(|c| (c.id.clone(), c.title.clone())) else { return };
-        let text = self.st(|s| s.get_sched_draft().to_string()).unwrap_or_default();
+        let Some((cur_id, cur_title)) = self.cur.as_ref().map(|c| (c.id.clone(), c.title.clone()))
+        else {
+            return;
+        };
+        let text = self
+            .st(|s| s.get_sched_draft().to_string())
+            .unwrap_or_default();
         if text.trim().is_empty() {
             return;
         }
@@ -157,20 +184,36 @@ impl Ui {
             2 => now + chrono::Duration::hours(3),
             3 => {
                 let d = now.date_naive() + chrono::Duration::days(1);
-                match d.and_hms_opt(9, 0, 0).and_then(|t| t.and_local_timezone(chrono::Local).single()) {
+                match d
+                    .and_hms_opt(9, 0, 0)
+                    .and_then(|t| t.and_local_timezone(chrono::Local).single())
+                {
                     Some(t) => t,
                     None => return,
                 }
             }
             _ => {
-                let (day, time) = self.st(|s| (s.get_sched_day(), s.get_sched_time().to_string())).unwrap_or_default();
-                let parsed = time.trim().replace('.', ":").split_once(':').and_then(|(h, m)| Some((h.trim().parse::<u32>().ok()?, m.trim().parse::<u32>().ok()?)));
+                let (day, time) = self
+                    .st(|s| (s.get_sched_day(), s.get_sched_time().to_string()))
+                    .unwrap_or_default();
+                let parsed = time
+                    .trim()
+                    .replace('.', ":")
+                    .split_once(':')
+                    .and_then(|(h, m)| {
+                        Some((h.trim().parse::<u32>().ok()?, m.trim().parse::<u32>().ok()?))
+                    });
                 let Some((h, m)) = parsed.filter(|(h, m)| *h < 24 && *m < 60) else {
                     self.st(|s| s.set_sched_error("Время пишется так: 18:30".into()));
                     return;
                 };
                 let d = now.date_naive() + chrono::Duration::days(day.clamp(0, 2) as i64);
-                let Some(t) = d.and_hms_opt(h, m, 0).and_then(|t| t.and_local_timezone(chrono::Local).single()) else { return };
+                let Some(t) = d
+                    .and_hms_opt(h, m, 0)
+                    .and_then(|t| t.and_local_timezone(chrono::Local).single())
+                else {
+                    return;
+                };
                 if t <= now {
                     self.st(|s| s.set_sched_error("Это время уже прошло".into()));
                     return;
@@ -201,7 +244,11 @@ impl Ui {
     pub fn sched_cancel(&mut self, id: String) {
         let back = {
             let mut c = self.cfg.lock().unwrap();
-            let t = c.scheduled.iter().find(|x| x.id == id).map(|x| x.text.clone());
+            let t = c
+                .scheduled
+                .iter()
+                .find(|x| x.id == id)
+                .map(|x| x.text.clone());
             c.scheduled.retain(|x| x.id != id);
             c.save();
             t
@@ -239,12 +286,30 @@ impl Ui {
                 id: x.id.clone().into(),
                 chat: x.name.clone().into(),
                 text: x.text.replace('\n', " ").into(),
-                when: if x.at <= now { if x.error.is_empty() { "Отправляю".into() } else { format!("Жду интернет: {}", x.error).into() } } else { when_text(x.at).into() },
+                when: if x.at <= now {
+                    if x.error.is_empty() {
+                        "Отправляю".into()
+                    } else {
+                        format!("Жду интернет: {}", x.error).into()
+                    }
+                } else {
+                    when_text(x.at).into()
+                },
                 late: x.at <= now,
             })
             .collect();
         // сначала этот чат
-        rows.sort_by_key(|r| (r.chat.as_str() != list.iter().find(|x| x.chat == here_id).map(|x| x.name.as_str()).unwrap_or(""), 0));
+        rows.sort_by_key(|r| {
+            (
+                r.chat.as_str()
+                    != list
+                        .iter()
+                        .find(|x| x.chat == here_id)
+                        .map(|x| x.name.as_str())
+                        .unwrap_or(""),
+                0,
+            )
+        });
         let here = list.iter().filter(|x| x.chat == here_id).count() as i32;
         self.st(|s| {
             s.set_sched_list(model(rows));
@@ -258,10 +323,22 @@ impl Ui {
             return;
         }
         let now = chrono::Utc::now().timestamp();
-        let due: Vec<Scheduled> = self.cfg.lock().unwrap().scheduled.iter().filter(|x| x.at <= now && !self.ext.sched_busy.contains(&x.id)).cloned().collect();
+        let due: Vec<Scheduled> = self
+            .cfg
+            .lock()
+            .unwrap()
+            .scheduled
+            .iter()
+            .filter(|x| x.at <= now && !self.ext.sched_busy.contains(&x.id))
+            .cloned()
+            .collect();
         for x in due {
             self.ext.sched_busy.push(x.id.clone());
-            self.send(Cmd::SendTo { id: x.id, chat: x.chat, text: x.text });
+            self.send(Cmd::SendTo {
+                id: x.id,
+                chat: x.chat,
+                text: x.text,
+            });
         }
         self.dnd_tick();
     }
@@ -286,17 +363,31 @@ impl Ui {
                     c.scheduled.retain(|x| x.id != id);
                 }
                 Err(e) => {
-                    let net = e.contains("связ") || e.contains("сет") || e.contains("ответил вовремя") || e.contains("Нет входа") || e.contains("пауз") || e.contains("HTTP 5") || e.contains("HTTP 429") || e.to_lowercase().contains("timeout");
+                    let net = e.contains("связ")
+                        || e.contains("сет")
+                        || e.contains("ответил вовремя")
+                        || e.contains("Нет входа")
+                        || e.contains("пауз")
+                        || e.contains("HTTP 5")
+                        || e.contains("HTTP 429")
+                        || e.to_lowercase().contains("timeout");
                     let now = chrono::Utc::now().timestamp();
                     if let Some(x) = c.scheduled.iter_mut().find(|x| x.id == id) {
                         x.tries += 1;
-                        x.error = if net { "нет связи".into() } else { e.clone() };
+                        x.error = if net {
+                            "нет связи".into()
+                        } else {
+                            e.clone()
+                        };
                         if net {
                             // запрос не дошёл: следующая попытка через растущую паузу, а не каждые 15 секунд
                             x.at = now + (15i64 << x.tries.min(6)).min(600);
                         } else if x.tries >= 3 || e.contains("длин") {
                             // FunPay отказал: текст сам по себе не проходит, дальше не пробуем
-                            note = Some(format!("Не отправилось отложенное сообщение в чат {}: {e}", x.name));
+                            note = Some(format!(
+                                "Не отправилось отложенное сообщение в чат {}: {e}",
+                                x.name
+                            ));
                             x.at = i64::MAX;
                         } else {
                             x.at = now + 60;
@@ -379,7 +470,11 @@ impl Ui {
                 continue;
             }
             self.ext.dnd_replied.push(id.clone());
-            self.send(Cmd::SendTo { id: String::new(), chat: id.clone(), text: text.clone() });
+            self.send(Cmd::SendTo {
+                id: String::new(),
+                chat: id.clone(),
+                text: text.clone(),
+            });
         }
     }
 }
@@ -387,7 +482,9 @@ impl Ui {
 /// "сегодня в 18:30", "завтра в 9:00", "7 ноября в 12:00".
 pub fn when_text(at: i64) -> String {
     use chrono::TimeZone;
-    let Some(t) = chrono::Local.timestamp_opt(at, 0).single() else { return String::new() };
+    let Some(t) = chrono::Local.timestamp_opt(at, 0).single() else {
+        return String::new();
+    };
     let today = chrono::Local::now().date_naive();
     let d = t.date_naive();
     let day = if d == today {
@@ -395,7 +492,20 @@ pub fn when_text(at: i64) -> String {
     } else if d == today + chrono::Duration::days(1) {
         "завтра".to_string()
     } else {
-        const M: [&str; 12] = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+        const M: [&str; 12] = [
+            "января",
+            "февраля",
+            "марта",
+            "апреля",
+            "мая",
+            "июня",
+            "июля",
+            "августа",
+            "сентября",
+            "октября",
+            "ноября",
+            "декабря",
+        ];
         use chrono::Datelike;
         format!("{} {}", d.day(), M[d.month0() as usize])
     };
@@ -442,7 +552,20 @@ pub fn pack_parts(data: &serde_json::Value) -> Vec<PackPart> {
                 continue;
             }
             let name = st(t, "name");
-            out.push(PackPart { kind: 0, section: section("Шаблоны", &mut first), title: if name.is_empty() { "Шаблон".into() } else { name.clone() }, a: name, a_label: "Название кнопки".into(), b: text, on: true, ..Default::default() });
+            out.push(PackPart {
+                kind: 0,
+                section: section("Шаблоны", &mut first),
+                title: if name.is_empty() {
+                    "Шаблон".into()
+                } else {
+                    name.clone()
+                },
+                a: name,
+                a_label: "Название кнопки".into(),
+                b: text,
+                on: true,
+                ..Default::default()
+            });
         }
     }
     if let Some(list) = data.get("auto_responses").and_then(|t| t.as_array()) {
@@ -460,14 +583,25 @@ pub fn pack_parts(data: &serde_json::Value) -> Vec<PackPart> {
                 a_label: "Слово или фраза".into(),
                 b: resp,
                 on: true,
-                exact: t.get("exactMatch").and_then(|b| b.as_bool()).unwrap_or(false),
+                exact: t
+                    .get("exactMatch")
+                    .and_then(|b| b.as_bool())
+                    .unwrap_or(false),
                 ..Default::default()
             });
         }
     }
     if let Some(r) = data.get("review_reply_settings").filter(|v| v.is_object()) {
         let mut first = true;
-        let disabled: Vec<String> = r.get("disabledStars").and_then(|d| d.as_array()).map(|a| a.iter().map(|x| x.to_string().trim_matches('"').to_string()).collect()).unwrap_or_default();
+        let disabled: Vec<String> = r
+            .get("disabledStars")
+            .and_then(|d| d.as_array())
+            .map(|a| {
+                a.iter()
+                    .map(|x| x.to_string().trim_matches('"').to_string())
+                    .collect()
+            })
+            .unwrap_or_default();
         if let Some(t) = r.get("manualTemplates").and_then(|t| t.as_object()) {
             let mut keys: Vec<&String> = t.keys().collect();
             keys.sort_by(|a, b| b.cmp(a));
@@ -480,7 +614,10 @@ pub fn pack_parts(data: &serde_json::Value) -> Vec<PackPart> {
                 out.push(PackPart {
                     kind: 2,
                     star: k.clone(),
-                    section: section("Ответы на отзывы, в плагин \"Авто-ответы на отзывы\"", &mut first),
+                    section: section(
+                        "Ответы на отзывы, в плагин \"Авто-ответы на отзывы\"",
+                        &mut first,
+                    ),
                     title: format!("Ответ на {} ({k})", "★".repeat(n.clamp(1, 5))),
                     b: text,
                     on: !disabled.contains(k),
@@ -492,13 +629,24 @@ pub fn pack_parts(data: &serde_json::Value) -> Vec<PackPart> {
     if let Some(r) = data.get("order_confirm_settings").filter(|v| v.is_object()) {
         let text = st(r, "text");
         if !text.is_empty() {
-            out.push(PackPart { kind: 3, section: "Просьба оставить отзыв, в плагин \"Авто-сообщения\"".into(), title: "Когда покупатель подтвердил заказ".into(), b: text, on: true, ..Default::default() });
+            out.push(PackPart {
+                kind: 3,
+                section: "Просьба оставить отзыв, в плагин \"Авто-сообщения\"".into(),
+                title: "Когда покупатель подтвердил заказ".into(),
+                b: text,
+                on: true,
+                ..Default::default()
+            });
         }
     }
     if let Some(r) = data.get("greeting_settings").filter(|v| v.is_object()) {
         let text = st(r, "text");
         if !text.is_empty() {
-            let hours = r.get("cooldownHours").and_then(|h| h.as_f64()).unwrap_or(24.0).max(1.0) as i64;
+            let hours = r
+                .get("cooldownHours")
+                .and_then(|h| h.as_f64())
+                .unwrap_or(24.0)
+                .max(1.0) as i64;
             out.push(PackPart {
                 kind: 4,
                 star: hours.to_string(),
@@ -515,7 +663,9 @@ pub fn pack_parts(data: &serde_json::Value) -> Vec<PackPart> {
 
 impl Ui {
     pub fn pack_open(&mut self, idx: i32) {
-        let Some(p) = self.ext.cat_packs.get(idx.max(0) as usize).cloned() else { return };
+        let Some(p) = self.ext.cat_packs.get(idx.max(0) as usize).cloned() else {
+            return;
+        };
         self.ext.pack_parts = pack_parts(&p.data);
         self.ext.pack_idx = idx;
         self.st(|s| {
@@ -568,19 +718,31 @@ impl Ui {
     }
 
     pub fn pack_apply(&mut self) {
-        let parts: Vec<PackPart> = self.ext.pack_parts.iter().filter(|p| p.on).cloned().collect();
+        let parts: Vec<PackPart> = self
+            .ext
+            .pack_parts
+            .iter()
+            .filter(|p| p.on)
+            .cloned()
+            .collect();
         let (mut tpl, mut autos, mut stars, mut ask) = (0, 0, 0, false);
         {
             let mut c = self.cfg.lock().unwrap();
             for p in parts.iter() {
                 match p.kind {
                     0 => {
-                        if p.b.trim().is_empty() || c.templates.iter().any(|x| x.name == p.a && x.text == p.b) {
+                        if p.b.trim().is_empty()
+                            || c.templates.iter().any(|x| x.name == p.a && x.text == p.b)
+                        {
                             continue;
                         }
                         c.templates.push(crate::templates::Template {
                             id: crate::templates::new_id(),
-                            name: if p.a.trim().is_empty() { p.b.chars().take(20).collect() } else { p.a.clone() },
+                            name: if p.a.trim().is_empty() {
+                                p.b.chars().take(20).collect()
+                            } else {
+                                p.a.clone()
+                            },
                             text: p.b.clone(),
                             color: String::new(),
                             image: String::new(),
@@ -593,7 +755,13 @@ impl Ui {
                         if p.a.trim().is_empty() || c.auto_cmds.iter().any(|x| x.trigger == p.a) {
                             continue;
                         }
-                        c.auto_cmds.push(crate::templates::AutoCmd { id: crate::templates::new_id(), trigger: p.a.clone(), response: p.b.clone(), exact: p.exact, ..Default::default() });
+                        c.auto_cmds.push(crate::templates::AutoCmd {
+                            id: crate::templates::new_id(),
+                            trigger: p.a.clone(),
+                            response: p.b.clone(),
+                            exact: p.exact,
+                            ..Default::default()
+                        });
                         autos += 1;
                     }
                     _ => {}
@@ -621,7 +789,9 @@ impl Ui {
         }
         if let Some(p) = parts.iter().find(|p| p.kind == 3) {
             let id = "builtin.automsg";
-            let mut s: serde_json::Value = crate::plugins::storage_get(id, "settings").and_then(|x| serde_json::from_str(&x).ok()).unwrap_or(serde_json::json!({}));
+            let mut s: serde_json::Value = crate::plugins::storage_get(id, "settings")
+                .and_then(|x| serde_json::from_str(&x).ok())
+                .unwrap_or(serde_json::json!({}));
             s["review"] = serde_json::json!({ "on": true, "text": p.b, "image": "", "imageFirst": true, "markRead": false });
             crate::plugins::storage_set(id, "settings", Some(&s.to_string()));
             if crate::plugins::is_loaded(id) {

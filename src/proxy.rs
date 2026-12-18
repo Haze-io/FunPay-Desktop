@@ -14,7 +14,10 @@ pub fn init(cfg: Arc<Mutex<Config>>) {
 /// Прокси аккаунта с этим golden_key: (адрес, строгий режим).
 pub fn for_key(gk: &str) -> Option<(String, bool)> {
     let c = CFG.get()?.lock().ok()?;
-    let a = c.accounts.iter().find(|a| a.golden_key == gk && !a.proxy.is_empty())?;
+    let a = c
+        .accounts
+        .iter()
+        .find(|a| a.golden_key == gk && !a.proxy.is_empty())?;
     Some((a.proxy.clone(), a.proxy_strict))
 }
 
@@ -43,7 +46,12 @@ pub fn bare(url: &str) -> String {
 }
 
 fn is_port(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 5 && s.chars().all(|c| c.is_ascii_digit()) && s.parse::<u32>().map(|p| p > 0 && p < 65536).unwrap_or(false)
+    !s.is_empty()
+        && s.len() <= 5
+        && s.chars().all(|c| c.is_ascii_digit())
+        && s.parse::<u32>()
+            .map(|p| p > 0 && p < 65536)
+            .unwrap_or(false)
 }
 
 /// Приводит любую привычную запись к виду scheme://user:pass@host:port.
@@ -66,7 +74,9 @@ pub fn normalize(kind: usize, raw: &str) -> Result<String, String> {
         scheme = "socks4a".into();
     }
     if !["http", "https", "socks5h", "socks4a"].contains(&scheme.as_str()) {
-        return Err(format!("Тип {scheme} не поддерживается, подойдут HTTP, HTTPS, SOCKS5 и SOCKS4"));
+        return Err(format!(
+            "Тип {scheme} не поддерживается, подойдут HTTP, HTTPS, SOCKS5 и SOCKS4"
+        ));
     }
     let (auth, host) = if let Some((a, b)) = rest.rsplit_once('@') {
         // user:pass@host:port или host:port@user:pass
@@ -80,9 +90,19 @@ pub fn normalize(kind: usize, raw: &str) -> Result<String, String> {
         let parts: Vec<&str> = rest.split(':').collect();
         match parts.len() {
             2 => (None, rest.clone()),
-            4 if is_port(parts[1]) => (Some(format!("{}:{}", parts[2], parts[3])), format!("{}:{}", parts[0], parts[1])),
-            4 if is_port(parts[3]) => (Some(format!("{}:{}", parts[0], parts[1])), format!("{}:{}", parts[2], parts[3])),
-            _ => return Err("Не понял адрес. Пример: 1.2.3.4:8080 или 1.2.3.4:8080:логин:пароль".into()),
+            4 if is_port(parts[1]) => (
+                Some(format!("{}:{}", parts[2], parts[3])),
+                format!("{}:{}", parts[0], parts[1]),
+            ),
+            4 if is_port(parts[3]) => (
+                Some(format!("{}:{}", parts[0], parts[1])),
+                format!("{}:{}", parts[2], parts[3]),
+            ),
+            _ => {
+                return Err(
+                    "Не понял адрес. Пример: 1.2.3.4:8080 или 1.2.3.4:8080:логин:пароль".into(),
+                )
+            }
         }
     };
     let Some((h, p)) = host.rsplit_once(':') else {
@@ -139,10 +159,18 @@ fn dec(s: &str) -> String {
 pub fn check(url: &str) -> Result<String, String> {
     let c = crate::fp::client_with(12, false, Some(url))?;
     let t = Instant::now();
-    let r = c.get("https://funpay.com/").header("FunPay-Client", crate::fp::CLIENT_HEADER).send().map_err(|e| human(&e))?;
+    let r = c
+        .get("https://funpay.com/")
+        .header("FunPay-Client", crate::fp::CLIENT_HEADER)
+        .send()
+        .map_err(|e| human(&e))?;
     let ms = t.elapsed().as_millis();
     if r.status().as_u16() >= 500 || r.status().as_u16() == 407 {
-        return Err(if r.status().as_u16() == 407 { "Прокси просит логин и пароль".into() } else { format!("FunPay через прокси ответил {}", r.status()) });
+        return Err(if r.status().as_u16() == 407 {
+            "Прокси просит логин и пароль".into()
+        } else {
+            format!("FunPay через прокси ответил {}", r.status())
+        });
     }
     let ip = c
         .get("https://api.ipify.org")
@@ -151,7 +179,11 @@ pub fn check(url: &str) -> Result<String, String> {
         .ok()
         .and_then(|r| r.text().ok())
         .map(|s| s.trim().to_string())
-        .filter(|s| s.len() < 46 && s.chars().all(|c| c.is_ascii_hexdigit() || c == '.' || c == ':'));
+        .filter(|s| {
+            s.len() < 46
+                && s.chars()
+                    .all(|c| c.is_ascii_hexdigit() || c == '.' || c == ':')
+        });
     Ok(match ip {
         Some(ip) => format!("Работает: IP {ip}, ответ за {ms} мс"),
         None => format!("Работает: FunPay ответил за {ms} мс"),
@@ -179,12 +211,30 @@ mod tests {
     #[test]
     fn formats() {
         assert_eq!(normalize(0, "1.2.3.4:8080").unwrap(), "http://1.2.3.4:8080");
-        assert_eq!(normalize(2, "1.2.3.4:1080:user:pa ss").unwrap(), "socks5h://user:pa%20ss@1.2.3.4:1080");
-        assert_eq!(normalize(0, "user:pass@host.net:3128").unwrap(), "http://user:pass@host.net:3128");
-        assert_eq!(normalize(0, "host.net:3128@user:pass").unwrap(), "http://user:pass@host.net:3128");
-        assert_eq!(normalize(0, "user:pass:1.2.3.4:3128").unwrap(), "http://user:pass@1.2.3.4:3128");
-        assert_eq!(normalize(0, "socks5://u:p@1.2.3.4:1080").unwrap(), "socks5h://u:p@1.2.3.4:1080");
-        assert_eq!(normalize(3, "1.2.3.4:1080").unwrap(), "socks4a://1.2.3.4:1080");
+        assert_eq!(
+            normalize(2, "1.2.3.4:1080:user:pa ss").unwrap(),
+            "socks5h://user:pa%20ss@1.2.3.4:1080"
+        );
+        assert_eq!(
+            normalize(0, "user:pass@host.net:3128").unwrap(),
+            "http://user:pass@host.net:3128"
+        );
+        assert_eq!(
+            normalize(0, "host.net:3128@user:pass").unwrap(),
+            "http://user:pass@host.net:3128"
+        );
+        assert_eq!(
+            normalize(0, "user:pass:1.2.3.4:3128").unwrap(),
+            "http://user:pass@1.2.3.4:3128"
+        );
+        assert_eq!(
+            normalize(0, "socks5://u:p@1.2.3.4:1080").unwrap(),
+            "socks5h://u:p@1.2.3.4:1080"
+        );
+        assert_eq!(
+            normalize(3, "1.2.3.4:1080").unwrap(),
+            "socks4a://1.2.3.4:1080"
+        );
         assert!(normalize(0, "1.2.3.4").is_err());
         assert!(normalize(0, "").is_err());
         assert_eq!(kind_of("socks5h://x:1"), 2);

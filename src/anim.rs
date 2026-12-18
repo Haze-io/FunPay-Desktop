@@ -26,7 +26,13 @@ pub struct Sheet {
 
 impl Info {
     pub fn to_ui(self) -> crate::Anim {
-        crate::Anim { frames: self.frames, cols: self.cols, fw: self.fw, fh: self.fh, delay: self.delay }
+        crate::Anim {
+            frames: self.frames,
+            cols: self.cols,
+            fw: self.fw,
+            fh: self.fh,
+            delay: self.delay,
+        }
     }
 }
 
@@ -37,7 +43,9 @@ pub fn is_animated(bytes: &[u8]) -> bool {
             // второй блок изображения (0x2C) после первого
             let mut d = gif::DecodeOptions::new();
             d.set_color_output(gif::ColorOutput::Indexed);
-            let Ok(mut r) = d.read_info(Cursor::new(bytes)) else { return false };
+            let Ok(mut r) = d.read_info(Cursor::new(bytes)) else {
+                return false;
+            };
             let mut n = 0;
             while let Ok(Some(_)) = r.next_frame_info() {
                 n += 1;
@@ -50,10 +58,18 @@ pub fn is_animated(bytes: &[u8]) -> bool {
             }
             false
         }
-        Ok(ImageFormat::WebP) => bytes.len() > 40 && bytes[..bytes.len().min(256)].windows(4).any(|w| w == b"ANIM"),
+        Ok(ImageFormat::WebP) => {
+            bytes.len() > 40
+                && bytes[..bytes.len().min(256)]
+                    .windows(4)
+                    .any(|w| w == b"ANIM")
+        }
         Ok(ImageFormat::Png) => {
             // acTL идёт до первого IDAT
-            let end = bytes.windows(4).position(|w| w == b"IDAT").unwrap_or(bytes.len().min(4096));
+            let end = bytes
+                .windows(4)
+                .position(|w| w == b"IDAT")
+                .unwrap_or(bytes.len().min(4096));
             bytes[..end].windows(4).any(|w| w == b"acTL")
         }
         _ => false,
@@ -64,9 +80,23 @@ pub fn is_animated(bytes: &[u8]) -> bool {
 pub fn frames(bytes: &[u8]) -> Option<Vec<(RgbaImage, u32)>> {
     let fmt = image::guess_format(bytes).ok()?;
     let it: Box<dyn Iterator<Item = image::ImageResult<image::Frame>>> = match fmt {
-        ImageFormat::Gif => Box::new(image::codecs::gif::GifDecoder::new(Cursor::new(bytes)).ok()?.into_frames()),
-        ImageFormat::WebP => Box::new(image::codecs::webp::WebPDecoder::new(Cursor::new(bytes)).ok()?.into_frames()),
-        ImageFormat::Png => Box::new(image::codecs::png::PngDecoder::new(Cursor::new(bytes)).ok()?.apng().ok()?.into_frames()),
+        ImageFormat::Gif => Box::new(
+            image::codecs::gif::GifDecoder::new(Cursor::new(bytes))
+                .ok()?
+                .into_frames(),
+        ),
+        ImageFormat::WebP => Box::new(
+            image::codecs::webp::WebPDecoder::new(Cursor::new(bytes))
+                .ok()?
+                .into_frames(),
+        ),
+        ImageFormat::Png => Box::new(
+            image::codecs::png::PngDecoder::new(Cursor::new(bytes))
+                .ok()?
+                .apng()
+                .ok()?
+                .into_frames(),
+        ),
         _ => return None,
     };
     let mut out = Vec::new();
@@ -89,7 +119,12 @@ pub fn frames(bytes: &[u8]) -> Option<Vec<(RgbaImage, u32)>> {
 
 /// Лист кадров. `max` ограничивает сторону кадра, `budget` общее число пикселей листа.
 /// `fx` обрабатывает каждый кадр (размытие, яркость) уже после уменьшения.
-pub fn sheet(bytes: &[u8], max: u32, budget: u64, fx: &dyn Fn(RgbaImage) -> RgbaImage) -> Option<Sheet> {
+pub fn sheet(
+    bytes: &[u8],
+    max: u32,
+    budget: u64,
+    fx: &dyn Fn(RgbaImage) -> RgbaImage,
+) -> Option<Sheet> {
     if !is_animated(bytes) {
         return None;
     }
@@ -133,7 +168,11 @@ pub fn sheet(bytes: &[u8], max: u32, budget: u64, fx: &dyn Fn(RgbaImage) -> Rgba
     {
         let px = buf.make_mut_bytes();
         for (i, (img, _)) in picked.iter().enumerate() {
-            let small = if fw != w0 || fh != h0 { image::imageops::resize(img, fw, fh, image::imageops::FilterType::Triangle) } else { img.clone() };
+            let small = if fw != w0 || fh != h0 {
+                image::imageops::resize(img, fw, fh, image::imageops::FilterType::Triangle)
+            } else {
+                img.clone()
+            };
             let small = fx(small);
             let ox = (i % cols) * fw as usize;
             let oy = (i / cols) * fh as usize;
@@ -145,8 +184,19 @@ pub fn sheet(bytes: &[u8], max: u32, budget: u64, fx: &dyn Fn(RgbaImage) -> Rgba
             }
         }
     }
-    let delay = ((total as f32 / list.len() as f32) * step as f32).round().max(20.0) as i32;
-    Some(Sheet { buf, info: Info { frames: n as i32, cols: cols as i32, fw: fw as i32, fh: fh as i32, delay } })
+    let delay = ((total as f32 / list.len() as f32) * step as f32)
+        .round()
+        .max(20.0) as i32;
+    Some(Sheet {
+        buf,
+        info: Info {
+            frames: n as i32,
+            cols: cols as i32,
+            fw: fw as i32,
+            fh: fh as i32,
+            delay,
+        },
+    })
 }
 
 pub fn to_buf(img: &RgbaImage) -> SharedPixelBuffer<Rgba8Pixel> {

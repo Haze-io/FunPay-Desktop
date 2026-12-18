@@ -8,8 +8,8 @@ use crate::worker::Cmd;
 use crate::{AccNick, AccPlan, DecorBanner, Ring};
 use serde_json::{json, Value};
 use slint::{Image, Model, ModelRc, VecModel};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 pub const API: &str = "https://fpt-promo.starobinskiy01.workers.dev";
@@ -56,12 +56,18 @@ fn ok(v: &Value) -> bool {
 }
 
 fn err(v: &Value) -> String {
-    v.get("error").and_then(|x| x.as_str()).unwrap_or("UNKNOWN").to_string()
+    v.get("error")
+        .and_then(|x| x.as_str())
+        .unwrap_or("UNKNOWN")
+        .to_string()
 }
 
 /// Задание боту через воркер: создать и дождаться ответа (до 40 секунд).
 pub fn job(session: &str, kind: &str, payload: Value) -> Result<Value, String> {
-    let c = api("/job", json!({ "session": session, "type": kind, "payload": payload }));
+    let c = api(
+        "/job",
+        json!({ "session": session, "type": kind, "payload": payload }),
+    );
     if !ok(&c) {
         return Err(err(&c));
     }
@@ -78,7 +84,11 @@ pub fn job(session: &str, kind: &str, payload: Value) -> Result<Value, String> {
         }
         let res = r.get("result").cloned().unwrap_or(Value::Null);
         if !res.get("ok").and_then(|x| x.as_bool()).unwrap_or(false) {
-            return Err(res.get("error").and_then(|x| x.as_str()).unwrap_or("JOB_FAILED").to_string());
+            return Err(res
+                .get("error")
+                .and_then(|x| x.as_str())
+                .unwrap_or("JOB_FAILED")
+                .to_string());
         }
         return Ok(res);
     }
@@ -89,7 +99,9 @@ pub fn err_text(code: &str) -> String {
     let t = match code {
         "NET" => "Нет связи с сервером FunPay Tools. Проверь интернет или прокси.",
         "PAYMENT_METHOD_UNAVAILABLE" => "Этот способ оплаты сейчас недоступен, выбери другой.",
-        "NEED_PAYMENT" => "Сначала оплати ник: бесплатный ник положен только с PRO и только первый.",
+        "NEED_PAYMENT" => {
+            "Сначала оплати ник: бесплатный ник положен только с PRO и только первый."
+        }
         "NICK_TAKEN" => "Этот ник уже украшен другим человеком. Напиши в поддержку @AlliSighs.",
         "INVOICE_NOT_FOUND" => "Счёт не найден, создай новый.",
         "NOT_YOUR_NICK" => "Этот ник записан не на твой Telegram.",
@@ -136,7 +148,10 @@ fn s(v: &Value, k: &str) -> String {
 
 fn n(v: &Value, k: &str) -> i64 {
     match v.get(k) {
-        Some(Value::Number(x)) => x.as_i64().or_else(|| x.as_f64().map(|f| f as i64)).unwrap_or(0),
+        Some(Value::Number(x)) => x
+            .as_i64()
+            .or_else(|| x.as_f64().map(|f| f as i64))
+            .unwrap_or(0),
         Some(Value::String(x)) => x.trim().parse().unwrap_or(0),
         Some(Value::Bool(b)) => *b as i64,
         _ => 0,
@@ -148,10 +163,22 @@ fn n(v: &Value, k: &str) -> i64 {
 impl Ui {
     /// Пустые списки под картинки и замеры колец; сами картинки грузятся, когда понадобятся.
     pub fn decor_init(&mut self) {
-        let rings: Vec<Ring> = decor::RING.iter().map(|r| Ring { k: r.0, dx: r.1, dy: r.2 }).collect();
+        let rings: Vec<Ring> = decor::RING
+            .iter()
+            .map(|r| Ring {
+                k: r.0,
+                dx: r.1,
+                dy: r.2,
+            })
+            .collect();
         let banners: Vec<DecorBanner> = decor::BANNERS
             .iter()
-            .map(|b| DecorBanner { id: b.0, name: b.1.into(), img: Image::default(), has: false })
+            .map(|b| DecorBanner {
+                id: b.0,
+                name: b.1.into(),
+                img: Image::default(),
+                has: false,
+            })
             .collect();
         let n = decor::FRAMES.len();
         self.st(|st| {
@@ -167,7 +194,11 @@ impl Ui {
         if id <= 0 {
             return;
         }
-        let url = if kind == 0 { decor::frame_url(id) } else { decor::banner_url(id) };
+        let url = if kind == 0 {
+            decor::frame_url(id)
+        } else {
+            decor::banner_url(id)
+        };
         if url.is_empty() {
             return;
         }
@@ -235,7 +266,11 @@ impl Ui {
         let me = self.me.id.clone();
         let pf = self.st(|st| st.get_pf_id().to_string()).unwrap_or_default();
         let card = self.ext.card_uid.clone();
-        let (mf, pff, cf) = (self.user_frame(&me), self.user_frame(&pf), self.user_frame(&card));
+        let (mf, pff, cf) = (
+            self.user_frame(&me),
+            self.user_frame(&pf),
+            self.user_frame(&card),
+        );
         self.st(|st| {
             st.set_me_frame(mf);
             st.set_pf_frame(pff);
@@ -264,7 +299,10 @@ impl Ui {
         let img = self
             .st(|st| {
                 let bs = st.get_decor_banners();
-                (0..bs.row_count()).filter_map(|r| bs.row_data(r)).find(|x| x.id == b && x.has).map(|x| x.img)
+                (0..bs.row_count())
+                    .filter_map(|r| bs.row_data(r))
+                    .find(|x| x.id == b && x.has)
+                    .map(|x| x.img)
             })
             .flatten();
         match img {
@@ -380,7 +418,9 @@ impl Ui {
 
     /// Профиль из бота → магазин, ники и права на украшения.
     fn acc_render(&mut self) {
-        let Some(p) = self.ext.acc.clone() else { return };
+        let Some(p) = self.ext.acc.clone() else {
+            return;
+        };
         let dark = self.dark();
         let pro = match s(&p, "pro").as_str() {
             "forever" => "навсегда".to_string(),
@@ -388,7 +428,9 @@ impl Ui {
                 let until = n(&p, "proUntil");
                 if until > 0 {
                     chrono::DateTime::from_timestamp_millis(until)
-                        .map(|d| format!("до {}", d.with_timezone(&chrono::Local).format("%d.%m.%Y")))
+                        .map(|d| {
+                            format!("до {}", d.with_timezone(&chrono::Local).format("%d.%m.%Y"))
+                        })
                         .unwrap_or_else(|| "активна".into())
                 } else {
                     "активна".into()
@@ -396,9 +438,15 @@ impl Ui {
             }
             _ => "нет".into(),
         };
-        let nicks = p.get("nicks").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+        let nicks = p
+            .get("nicks")
+            .and_then(|x| x.as_array())
+            .cloned()
+            .unwrap_or_default();
         let me = self.me.name.clone();
-        let me_owned = nicks.iter().any(|x| s(x, "nickname").to_lowercase() == me.to_lowercase());
+        let me_owned = nicks
+            .iter()
+            .any(|x| s(x, "nickname").to_lowercase() == me.to_lowercase());
         let credits = n(&p, "nickCredits");
         let free = p.get("freeNick").and_then(|x| x.as_bool()).unwrap_or(false);
         let can_add = !me.is_empty() && !me_owned && (free || credits > 0);
@@ -410,7 +458,11 @@ impl Ui {
                         key: k.into(),
                         label: s(x, "label").into(),
                         price: format!("{} ₽", s(x, "rub")).into(),
-                        note: if k == "forever" { "выгоднее всего".into() } else { "".into() },
+                        note: if k == "forever" {
+                            "выгоднее всего".into()
+                        } else {
+                            "".into()
+                        },
                     });
                 }
             }
@@ -419,20 +471,40 @@ impl Ui {
             let note = if nicks.is_empty() {
                 "навсегда, без подписки. С PRO первый ник бесплатно".to_string()
             } else {
-                let first = if n(&p, "nickPriceFirst") > 0 { n(&p, "nickPriceFirst") } else { 499 };
-                let next = if n(&p, "nickPriceNext") > 0 { n(&p, "nickPriceNext") } else { 399 };
+                let first = if n(&p, "nickPriceFirst") > 0 {
+                    n(&p, "nickPriceFirst")
+                } else {
+                    499
+                };
+                let next = if n(&p, "nickPriceNext") > 0 {
+                    n(&p, "nickPriceNext")
+                } else {
+                    399
+                };
                 format!("ещё один ник. Первый {first} ₽, каждый следующий {next} ₽")
             };
-            plans.push(AccPlan { key: "nick".into(), label: "Цветной ник".into(), price: format!("{} ₽", s(&p, "nickPrice")).into(), note: note.into() });
+            plans.push(AccPlan {
+                key: "nick".into(),
+                label: "Цветной ник".into(),
+                price: format!("{} ₽", s(&p, "nickPrice")).into(),
+                note: note.into(),
+            });
         }
         let rows: Vec<AccNick> = nicks
             .iter()
             .map(|x| {
                 let name = s(x, "nickname");
-                let paid = x.get("is_paid").and_then(|v| v.as_bool()).unwrap_or(n(x, "is_paid") != 0);
+                let paid = x
+                    .get("is_paid")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(n(x, "is_paid") != 0);
                 AccNick {
                     name: name.clone().into(),
-                    note: if paid { "навсегда".into() } else { "по подписке PRO".into() },
+                    note: if paid {
+                        "навсегда".into()
+                    } else {
+                        "по подписке PRO".into()
+                    },
                     key: crate::epic::key(&name).into(),
                     style: crate::epic::style(&name, dark),
                 }
@@ -445,20 +517,45 @@ impl Ui {
             _ => "не куплено",
         };
         let (rf, rb) = (label("frame").to_string(), label("banner").to_string());
-        let has_f = rights.get("frame").map(|x| !x.is_null() && x != &Value::Bool(false)).unwrap_or(false);
-        let has_b = rights.get("banner").map(|x| !x.is_null() && x != &Value::Bool(false)).unwrap_or(false);
+        let has_f = rights
+            .get("frame")
+            .map(|x| !x.is_null() && x != &Value::Bool(false))
+            .unwrap_or(false);
+        let has_b = rights
+            .get("banner")
+            .map(|x| !x.is_null() && x != &Value::Bool(false))
+            .unwrap_or(false);
         let prices = p.get("decorPrices").cloned().unwrap_or(Value::Null);
-        let pf = if n(&prices, "frame") > 0 { n(&prices, "frame") } else { 149 };
-        let pb = if n(&prices, "banner") > 0 { n(&prices, "banner") } else { 199 };
-        let count = if nicks.is_empty() { "нет".to_string() } else { nicks.len().to_string() };
-        let add_note = if credits > 0 { "Ник оплачен." } else { "С PRO первый ник бесплатно." };
+        let pf = if n(&prices, "frame") > 0 {
+            n(&prices, "frame")
+        } else {
+            149
+        };
+        let pb = if n(&prices, "banner") > 0 {
+            n(&prices, "banner")
+        } else {
+            199
+        };
+        let count = if nicks.is_empty() {
+            "нет".to_string()
+        } else {
+            nicks.len().to_string()
+        };
+        let add_note = if credits > 0 {
+            "Ник оплачен."
+        } else {
+            "С PRO первый ник бесплатно."
+        };
         self.st(|st| {
             st.set_acc_pro(pro.into());
             st.set_acc_nick_count(count.into());
             st.set_acc_plans(model(plans));
             st.set_acc_can_add(can_add);
             st.set_acc_add_title(format!("Добавить ник {me}").into());
-            st.set_acc_add_note(format!("{add_note} Собери стиль в генераторе, скопируй ключ и вставь сюда.").into());
+            st.set_acc_add_note(
+                format!("{add_note} Собери стиль в генераторе, скопируй ключ и вставь сюда.")
+                    .into(),
+            );
             st.set_acc_nicks(model(rows));
             st.set_acc_has_frame(has_f);
             st.set_acc_has_banner(has_b);
@@ -485,12 +582,19 @@ impl Ui {
             let link = s(&s0, "link");
             let token = s(&s0, "token");
             crate::sys::open_external(&link);
-            post(|u| u.acc_msg("Нажми Start в боте. Если бот попросит подписаться на канал, подпишись и нажми «Войти через Telegram» ещё раз.", false));
+            post(|u| {
+                u.acc_msg("Нажми Start в боте. Если бот попросит подписаться на канал, подпишись и нажми «Войти через Telegram» ещё раз.", false)
+            });
             let deadline = Instant::now() + Duration::from_secs(300);
             while Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(2500));
                 let p = api("/tg/poll", json!({ "token": token }));
-                if ok(&p) && p.get("session").and_then(|x| x.as_str()).map(|x| !x.is_empty()).unwrap_or(false) {
+                if ok(&p)
+                    && p.get("session")
+                        .and_then(|x| x.as_str())
+                        .map(|x| !x.is_empty())
+                        .unwrap_or(false)
+                {
                     let sess = s(&p, "session");
                     let user = p.get("user").cloned().unwrap_or(Value::Null);
                     post(move |u| u.acc_tg_ok(gen, sess, user));
@@ -522,7 +626,13 @@ impl Ui {
             return;
         }
         let un = s(&user, "username");
-        let label = if !un.is_empty() { format!("@{un}") } else if !s(&user, "name").is_empty() { s(&user, "name") } else { "подключён".into() };
+        let label = if !un.is_empty() {
+            format!("@{un}")
+        } else if !s(&user, "name").is_empty() {
+            s(&user, "name")
+        } else {
+            "подключён".into()
+        };
         {
             let mut c = self.cfg.lock().unwrap();
             c.fpt_tg = (sess, label.clone());
@@ -561,7 +671,9 @@ impl Ui {
 
     pub fn acc_pay(&mut self, method: String) {
         let sess = self.tg_session();
-        let product = self.st(|st| st.get_acc_pay_product().to_string()).unwrap_or_default();
+        let product = self
+            .st(|st| st.get_acc_pay_product().to_string())
+            .unwrap_or_default();
         if sess.is_empty() || product.is_empty() {
             return;
         }
@@ -570,7 +682,11 @@ impl Ui {
             st.set_acc_pay_state("Создаю счёт…".into());
         });
         std::thread::spawn(move || {
-            let r = job(&sess, "pay", json!({ "product": product, "method": method }));
+            let r = job(
+                &sess,
+                "pay",
+                json!({ "product": product, "method": method }),
+            );
             post(move |u| u.acc_invoice(product, r));
         });
     }
@@ -622,7 +738,9 @@ impl Ui {
     }
 
     fn acc_pay_check_inner(&mut self, manual: bool) {
-        let Some((tid, product)) = self.ext.acc_pay.clone() else { return };
+        let Some((tid, product)) = self.ext.acc_pay.clone() else {
+            return;
+        };
         let sess = self.tg_session();
         if manual {
             self.st(|st| st.set_acc_pay_state("Проверяю оплату…".into()));
@@ -635,26 +753,36 @@ impl Ui {
 
     fn acc_checked(&mut self, manual: bool, product: String, r: Result<Value, String>) {
         match r {
-            Ok(v) => match s(&v, "status").as_str() {
-                "paid" => {
-                    self.ext.acc_pay = None;
-                    PAY_GEN.fetch_add(1, Ordering::SeqCst);
-                    let text = match product.as_str() {
+            Ok(v) => {
+                match s(&v, "status").as_str() {
+                    "paid" => {
+                        self.ext.acc_pay = None;
+                        PAY_GEN.fetch_add(1, Ordering::SeqCst);
+                        let text = match product.as_str() {
                         "nick" => "Оплата прошла. Вставь ключ стиля ниже.",
                         "frame" | "banner" => "Оплата прошла. Выбери украшение ниже и нажми «Сохранить украшения».",
                         _ => "Оплата прошла. Ключ PRO пришёл в бота @FPToolsBot.",
                     };
-                    self.st(|st| {
-                        st.set_acc_pay_step(0);
-                        st.set_acc_pay_product("".into());
-                    });
-                    self.acc_msg(text, false);
-                    self.toast(text);
-                    self.acc_reload();
+                        self.st(|st| {
+                            st.set_acc_pay_step(0);
+                            st.set_acc_pay_product("".into());
+                        });
+                        self.acc_msg(text, false);
+                        self.toast(text);
+                        self.acc_reload();
+                    }
+                    "canceled" => self
+                        .st(|st| st.set_acc_pay_state("Платёж отменён. Создай новый счёт.".into()))
+                        .unwrap_or(()),
+                    _ => self
+                        .st(|st| {
+                            st.set_acc_pay_state(
+                                "Оплата пока не пришла. Проверяю каждые 20 секунд.".into(),
+                            )
+                        })
+                        .unwrap_or(()),
                 }
-                "canceled" => self.st(|st| st.set_acc_pay_state("Платёж отменён. Создай новый счёт.".into())).unwrap_or(()),
-                _ => self.st(|st| st.set_acc_pay_state("Оплата пока не пришла. Проверяю каждые 20 секунд.".into())).unwrap_or(()),
-            },
+            }
             Err(e) => {
                 if manual {
                     self.acc_msg(&err_text(&e), true);
@@ -682,7 +810,11 @@ impl Ui {
             .ext
             .acc
             .as_ref()
-            .and_then(|p| p.get("nicks").and_then(|x| x.as_array()).and_then(|a| a.get(idx.max(0) as usize).cloned()))
+            .and_then(|p| {
+                p.get("nicks")
+                    .and_then(|x| x.as_array())
+                    .and_then(|a| a.get(idx.max(0) as usize).cloned())
+            })
             .map(|x| s(&x, "nickname"))
             .unwrap_or_default();
         if name.is_empty() {
@@ -719,7 +851,16 @@ impl Ui {
     }
 
     pub fn acc_decor_save(&mut self) {
-        let (f, b, hf, hb) = self.st(|st| (st.get_acc_df(), st.get_acc_db(), st.get_acc_has_frame(), st.get_acc_has_banner())).unwrap_or((0, 0, false, false));
+        let (f, b, hf, hb) = self
+            .st(|st| {
+                (
+                    st.get_acc_df(),
+                    st.get_acc_db(),
+                    st.get_acc_has_frame(),
+                    st.get_acc_has_banner(),
+                )
+            })
+            .unwrap_or((0, 0, false, false));
         if f > 0 && !hf {
             self.decor_msg("Рамку сначала нужно купить или взять PRO.", true);
             return;
@@ -742,7 +883,11 @@ impl Ui {
         self.st(|st| st.set_acc_busy(true));
         let saved = {
             let c = self.cfg.lock().unwrap();
-            if c.promo_session.0 == uid { c.promo_session.1.clone() } else { String::new() }
+            if c.promo_session.0 == uid {
+                c.promo_session.1.clone()
+            } else {
+                String::new()
+            }
         };
         self.acc_progress("Проверяю аккаунт FunPay…");
         std::thread::spawn(move || {
@@ -777,7 +922,11 @@ impl Ui {
             Err(e) => {
                 self.st(|st| st.set_acc_busy(false));
                 let text = err_text(&e);
-                if decor { self.decor_msg(&text, true) } else { self.acc_msg(&text, true) }
+                if decor {
+                    self.decor_msg(&text, true)
+                } else {
+                    self.acc_msg(&text, true)
+                }
                 return;
             }
         };
@@ -799,7 +948,11 @@ impl Ui {
             After::Decor(f, b) => {
                 self.decor_msg("Сохраняю…", false);
                 std::thread::spawn(move || {
-                    let r = job(&sess, "decor", json!({ "fpSession": token, "frame": f, "banner": b }));
+                    let r = job(
+                        &sess,
+                        "decor",
+                        json!({ "fpSession": token, "frame": f, "banner": b }),
+                    );
                     post(move |u| u.acc_decor_done(uid, f, b, r));
                 });
             }
@@ -823,7 +976,12 @@ impl Ui {
                     crate::epic::set_local(&name, &key);
                     self.epic_loaded();
                 }
-                self.acc_msg(&format!("Готово! У тебя ник {name} уже светится, у остальных в течение пары минут."), false);
+                self.acc_msg(
+                    &format!(
+                        "Готово! У тебя ник {name} уже светится, у остальных в течение пары минут."
+                    ),
+                    false,
+                );
                 self.acc_reload();
             }
             Err(e) => {
@@ -839,7 +997,10 @@ impl Ui {
             Ok(_) => {
                 decor::set_local(&uid, f, b);
                 self.decor_loaded();
-                self.decor_msg("Готово! У тебя уже видно, у остальных обновится в течение пары минут.", false);
+                self.decor_msg(
+                    "Готово! У тебя уже видно, у остальных обновится в течение пары минут.",
+                    false,
+                );
                 // через полторы минуты подтягиваем свежий decor.json
                 std::thread::spawn(|| {
                     std::thread::sleep(Duration::from_secs(90));
@@ -861,7 +1022,11 @@ pub fn link_start(fpid: &str) -> Result<String, String> {
         return Err(err(&r));
     }
     let code = s(&r, "code");
-    if code.is_empty() { Err("LINK_START".into()) } else { Ok(code) }
+    if code.is_empty() {
+        Err("LINK_START".into())
+    } else {
+        Ok(code)
+    }
 }
 
 /// Ждём, пока сервер увидит лот (до минуты). Ok(сессия) или Err(код).
@@ -870,7 +1035,10 @@ pub fn link_wait(fpid: &str, offer: &str) -> Result<String, String> {
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_secs(3));
         let offer_num: i64 = offer.parse().unwrap_or(0);
-        let c = api("/link/confirm", json!({ "fpid": fpid, "offerId": offer_num }));
+        let c = api(
+            "/link/confirm",
+            json!({ "fpid": fpid, "offerId": offer_num }),
+        );
         if ok(&c) {
             let sess = s(&c, "session");
             if !sess.is_empty() {
@@ -884,4 +1052,3 @@ pub fn link_wait(fpid: &str, offer: &str) -> Result<String, String> {
     }
     Err("VERIFY_TIMEOUT".into())
 }
-

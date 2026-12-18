@@ -2,8 +2,8 @@
 
 use crate::AppWindow;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-use slint::Rgb8Pixel;
 use slint::platform::{Platform, WindowAdapter};
+use slint::Rgb8Pixel;
 use slint::{ComponentHandle, PhysicalSize};
 use std::rc::Rc;
 
@@ -32,7 +32,13 @@ pub fn run(spec: &str) {
 
     // виджет рабочего стола: widget0..widget3, размер задаёт масштаб
     if let Some(k) = scene.strip_prefix("widget") {
-        let size = if k.ends_with('c') { 0 } else if k.ends_with('l') { 2 } else { 1 };
+        let size = if k.ends_with('c') {
+            0
+        } else if k.ends_with('l') {
+            2
+        } else {
+            1
+        };
         let kind: i32 = k.trim_end_matches(['c', 'l']).parse().unwrap_or(0);
         let wdg = crate::WidgetWindow::new().unwrap();
         wdg.set_size(size);
@@ -41,7 +47,9 @@ pub fn run(spec: &str) {
             2 => 216.0 * 1.22,
             _ => 216.0,
         };
-        window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: w as f32 / base });
+        window.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
+            scale_factor: w as f32 / base,
+        });
         let d = crate::widgets::Data {
             balance: "12 480 ₽".into(),
             balance_at: "14:20".into(),
@@ -51,8 +59,22 @@ pub fn run(spec: &str) {
             lots: Some((42, 50)),
         };
         let (label, big, unit, sub) = crate::widgets::content(kind, &d);
-        let label = if size == 0 { ["Баланс", "Непрочитанные", "Продажи сегодня", "Активные лоты"][kind.clamp(0, 3) as usize].to_string() } else { label };
-        let unit = if size == 0 && kind == 3 { String::new() } else { unit };
+        let label = if size == 0 {
+            [
+                "Баланс",
+                "Непрочитанные",
+                "Продажи сегодня",
+                "Активные лоты",
+            ][kind.clamp(0, 3) as usize]
+                .to_string()
+        } else {
+            label
+        };
+        let unit = if size == 0 && kind == 3 {
+            String::new()
+        } else {
+            unit
+        };
         wdg.set_label(label.into());
         wdg.set_big(big.into());
         wdg.set_unit(unit.into());
@@ -78,7 +100,10 @@ pub fn run(spec: &str) {
     }
 
     let app = AppWindow::new().unwrap();
-    let cfg = std::sync::Arc::new(std::sync::Mutex::new(crate::config::Config { theme: if dark { 2 } else { 1 }, ..Default::default() }));
+    let cfg = std::sync::Arc::new(std::sync::Mutex::new(crate::config::Config {
+        theme: if dark { 2 } else { 1 },
+        ..Default::default()
+    }));
     let (tx, _rx) = std::sync::mpsc::channel();
     crate::setup(&app, cfg, tx, true);
     let st = app.global::<crate::St>();
@@ -96,11 +121,13 @@ pub fn run(spec: &str) {
         st.set_settings_open(true);
     }
     if scene == "unread" {
-        app.global::<crate::Api>().invoke_select_folder("unread".into());
+        app.global::<crate::Api>()
+            .invoke_select_folder("unread".into());
     }
     if scene == "common" {
         crate::ui::with_ui(|u| u.close_chat());
-        app.global::<crate::Api>().invoke_select_folder("common".into());
+        app.global::<crate::Api>()
+            .invoke_select_folder("common".into());
     }
     if scene == "list" || scene == "narrowlist" {
         crate::ui::with_ui(|u| u.close_chat());
@@ -112,14 +139,20 @@ pub fn run(spec: &str) {
             for f in crate::decor::FRAMES {
                 if let Ok(b) = std::fs::read(format!("{dir}/{}", f.2)) {
                     if let Some((buf, w, h)) = crate::imgcache::decode(&b, 256) {
-                        u.imgs.insert(crate::imgcache::key(256, &crate::decor::frame_url(f.0)), (slint::Image::from_rgba8(buf), w, h));
+                        u.imgs.insert(
+                            crate::imgcache::key(256, &crate::decor::frame_url(f.0)),
+                            (slint::Image::from_rgba8(buf), w, h),
+                        );
                     }
                 }
             }
             for b in crate::decor::BANNERS {
                 if let Ok(x) = std::fs::read(format!("{dir}/{}", b.2)) {
                     if let Some((buf, w, h)) = crate::imgcache::decode(&x, 720) {
-                        u.imgs.insert(crate::imgcache::key(720, &crate::decor::banner_url(b.0)), (slint::Image::from_rgba8(buf), w, h));
+                        u.imgs.insert(
+                            crate::imgcache::key(720, &crate::decor::banner_url(b.0)),
+                            (slint::Image::from_rgba8(buf), w, h),
+                        );
                     }
                 }
             }
@@ -150,7 +183,10 @@ pub fn run(spec: &str) {
     }
     app.show().unwrap();
     if scene == "pluginoff" {
-        app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(520.0, 400.0) });
+        app.window()
+            .dispatch_event(slint::platform::WindowEvent::PointerMoved {
+                position: slint::LogicalPosition::new(520.0, 400.0),
+            });
     }
     if scene == "typing" {
         use slint::platform::{Key, WindowEvent};
@@ -172,17 +208,35 @@ pub fn run(spec: &str) {
             }
         };
         typ("Первая строка");
-        win.dispatch_event(WindowEvent::KeyPressed { text: Key::Shift.into() });
-        win.dispatch_event(WindowEvent::KeyPressed { text: Key::Return.into() });
-        win.dispatch_event(WindowEvent::KeyReleased { text: Key::Return.into() });
-        win.dispatch_event(WindowEvent::KeyReleased { text: Key::Shift.into() });
+        win.dispatch_event(WindowEvent::KeyPressed {
+            text: Key::Shift.into(),
+        });
+        win.dispatch_event(WindowEvent::KeyPressed {
+            text: Key::Return.into(),
+        });
+        win.dispatch_event(WindowEvent::KeyReleased {
+            text: Key::Return.into(),
+        });
+        win.dispatch_event(WindowEvent::KeyReleased {
+            text: Key::Shift.into(),
+        });
         typ("вторая строка");
         render(2);
         if std::env::var("FPT_SEND").is_ok() {
-            win.dispatch_event(WindowEvent::KeyPressed { text: Key::Return.into() });
-            win.dispatch_event(WindowEvent::KeyReleased { text: Key::Return.into() });
+            win.dispatch_event(WindowEvent::KeyPressed {
+                text: Key::Return.into(),
+            });
+            win.dispatch_event(WindowEvent::KeyReleased {
+                text: Key::Return.into(),
+            });
             render(2);
-            let n = crate::ui::with_ui(|u| u.pending.iter().map(|p| format!("{:?}", p.text)).collect::<Vec<_>>()).unwrap();
+            let n = crate::ui::with_ui(|u| {
+                u.pending
+                    .iter()
+                    .map(|p| format!("{:?}", p.text))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap();
             eprintln!("pending: {n:?}");
         }
     }
@@ -207,20 +261,60 @@ pub fn run(spec: &str) {
 fn sup_demo(u: &mut crate::ui::Ui, scene: &str) {
     use crate::support::{Attach, Comment, Details, Field, Ticket};
     u.sup_open();
-    let t = |id: &str, title: &str, st: &str, d: &str| Ticket { id: id.into(), title: title.into(), status: st.into(), date: d.into(), active: st != "Закрыта" };
+    let t = |id: &str, title: &str, st: &str, d: &str| Ticket {
+        id: id.into(),
+        title: title.into(),
+        status: st.into(),
+        date: d.into(),
+        active: st != "Закрыта",
+    };
     let g = u.ext.sup.gen;
-    u.sup_listed(g, Ok(crate::support::Page { next: Some(4), total: 37, items: vec![
-        t("4821937", "Покупатель не подтверждает заказ", "Ждёт ответа", "сегодня, 14:02"),
-        t("4790112", "Не пришли деньги за продажу", "Открыта", "вчера, 21:40"),
-        t("4655301", "Вопрос по блокировке лота", "Решена", "12 ноября"),
-        t("4510077", "Смена почты аккаунта", "Закрыта", "2 ноября"),
-    ] }), false);
+    u.sup_listed(
+        g,
+        Ok(crate::support::Page {
+            next: Some(4),
+            total: 37,
+            items: vec![
+                t(
+                    "4821937",
+                    "Покупатель не подтверждает заказ",
+                    "Ждёт ответа",
+                    "сегодня, 14:02",
+                ),
+                t(
+                    "4790112",
+                    "Не пришли деньги за продажу",
+                    "Открыта",
+                    "вчера, 21:40",
+                ),
+                t(
+                    "4655301",
+                    "Вопрос по блокировке лота",
+                    "Решена",
+                    "12 ноября",
+                ),
+                t("4510077", "Смена почты аккаунта", "Закрыта", "2 ноября"),
+            ],
+        }),
+        false,
+    );
     if scene == "supticket" {
         u.sup_ticket("4821937".into());
         let g = u.ext.sup.gen;
-        let c = |a: &str, txt: &str, tm: &str, mine: bool| Comment { author: a.into(), text: txt.into(), time: tm.into(), mine, avatar: String::new(), files: vec![] };
+        let c = |a: &str, txt: &str, tm: &str, mine: bool| Comment {
+            author: a.into(),
+            text: txt.into(),
+            time: tm.into(),
+            mine,
+            avatar: String::new(),
+            files: vec![],
+        };
         let mut first = c("XaviersDev", "Здравствуйте. Покупатель получил товар ещё вчера, но заказ #HQ7KD2 не подтверждает и не отвечает в чате. Прикладываю скрин переписки.", "14:02", true);
-        first.files = vec![Attach { name: "chat_screen.png".into(), url: "https://example.com/a.png".into(), image: true }];
+        first.files = vec![Attach {
+            name: "chat_screen.png".into(),
+            url: "https://example.com/a.png".into(),
+            image: true,
+        }];
         u.sup_opened(g, Ok(Details {
             id: "4821937".into(),
             title: "Покупатель не подтверждает заказ".into(),
@@ -239,20 +333,50 @@ fn sup_demo(u: &mut crate::ui::Ui, scene: &str) {
     }
     if scene == "supnew" {
         u.sup_new();
-        u.sup_cats(Ok(vec![("1".into(), "Проблема с заказом".into()), ("2".into(), "Аккаунт и безопасность".into()), ("3".into(), "Финансы и вывод".into())]));
+        u.sup_cats(Ok(vec![
+            ("1".into(), "Проблема с заказом".into()),
+            ("2".into(), "Аккаунт и безопасность".into()),
+            ("3".into(), "Финансы и вывод".into()),
+        ]));
         u.sup_cat_pick(0);
         let f = |n: &str, k: &str, l: &str, req: bool, o: &[&str]| Field {
-            name: n.into(), kind: k.into(), label: l.into(), required: req,
-            options: o.iter().map(|x| (x.to_string(), x.to_string())).collect(), cond: None, default: String::new(),
+            name: n.into(),
+            kind: k.into(),
+            label: l.into(),
+            required: req,
+            options: o.iter().map(|x| (x.to_string(), x.to_string())).collect(),
+            cond: None,
+            default: String::new(),
         };
         let mut note = f("note3", "note", "Для подтверждения нескольких заказов в одном сообщении составьте два списка: где покупатель точно забыл подтвердить и где ситуация неоднозначная.", false, &[]);
-        note.cond = Some(("ticket[fields][3]".into(), "Покупатель забыл подтвердить заказ".into()));
-        u.sup_fields_loaded("1".into(), Ok(vec![
-            f("ticket[fields][1]", "text", "Номер заказа", true, &[]),
-            f("ticket[fields][2]", "radio", "Вы покупатель или продавец?", true, &["Покупатель", "Продавец"]),
-            f("ticket[fields][3]", "select", "Тема заявки", true, &["Покупатель забыл подтвердить заказ", "У меня есть проблема с покупателем в заказе"]),
-            note,
-        ]));
+        note.cond = Some((
+            "ticket[fields][3]".into(),
+            "Покупатель забыл подтвердить заказ".into(),
+        ));
+        u.sup_fields_loaded(
+            "1".into(),
+            Ok(vec![
+                f("ticket[fields][1]", "text", "Номер заказа", true, &[]),
+                f(
+                    "ticket[fields][2]",
+                    "radio",
+                    "Вы покупатель или продавец?",
+                    true,
+                    &["Покупатель", "Продавец"],
+                ),
+                f(
+                    "ticket[fields][3]",
+                    "select",
+                    "Тема заявки",
+                    true,
+                    &[
+                        "Покупатель забыл подтвердить заказ",
+                        "У меня есть проблема с покупателем в заказе",
+                    ],
+                ),
+                note,
+            ]),
+        );
         u.sup_pick("ticket[fields][2]".into(), 1);
         u.sup_pick("ticket[fields][3]".into(), 0);
     }

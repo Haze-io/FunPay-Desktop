@@ -15,7 +15,8 @@ static S_DESC: Lazy<Selector> = Lazy::new(|| sel(".order-desc > div"));
 static S_MUTED: Lazy<Selector> = Lazy::new(|| sel(".order-desc .text-muted"));
 static S_PRICE: Lazy<Selector> = Lazy::new(|| sel(".tc-price"));
 static S_UNAME: Lazy<Selector> = Lazy::new(|| sel(".media-user-name"));
-static S_HREF: Lazy<Selector> = Lazy::new(|| sel(".media-user-name [data-href], .avatar-photo[data-href], [data-href]"));
+static S_HREF: Lazy<Selector> =
+    Lazy::new(|| sel(".media-user-name [data-href], .avatar-photo[data-href], [data-href]"));
 static S_AV: Lazy<Selector> = Lazy::new(|| sel(".avatar-photo"));
 static S_DATE: Lazy<Selector> = Lazy::new(|| sel(".tc-date-time"));
 static S_STATUS: Lazy<Selector> = Lazy::new(|| sel(".tc-status"));
@@ -26,11 +27,16 @@ static S_PAYNUM: Lazy<Selector> = Lazy::new(|| sel(".tc-payment-number"));
 
 static RE_ORDER_HREF: Lazy<Regex> = Lazy::new(|| Regex::new(r"/orders/([A-Z0-9]+)").unwrap());
 static RE_USER: Lazy<Regex> = Lazy::new(|| Regex::new(r"/users/(\d+)").unwrap());
-static RE_BG: Lazy<Regex> = Lazy::new(|| Regex::new(r#"url\(\s*['"]?([^'")]+)['"]?\s*\)"#).unwrap());
+static RE_BG: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r#"url\(\s*['"]?([^'")]+)['"]?\s*\)"#).unwrap());
 static RE_ORDER_ID: Lazy<Regex> = Lazy::new(|| Regex::new(r"#([A-Z0-9]{6,10})").unwrap());
 
 fn text(el: ElementRef) -> String {
-    el.text().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+    el.text()
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn first_text(el: ElementRef, s: &Selector) -> String {
@@ -71,28 +77,49 @@ pub fn parse_trade(html: &str) -> (Vec<TradeItem>, String) {
     let mut out = Vec::new();
     for row in doc.select(&S_TC_ITEM) {
         let href = row.value().attr("href").unwrap_or("");
-        let mut id = RE_ORDER_HREF.captures(href).map(|c| c[1].to_string()).unwrap_or_default();
+        let mut id = RE_ORDER_HREF
+            .captures(href)
+            .map(|c| c[1].to_string())
+            .unwrap_or_default();
         if id.is_empty() {
-            id = first_text(row, &S_ORDER).trim_start_matches('#').trim().to_string();
+            id = first_text(row, &S_ORDER)
+                .trim_start_matches('#')
+                .trim()
+                .to_string();
         }
         if id.is_empty() {
             continue;
         }
         let status_el = row.select(&S_STATUS).next();
         let status_text = status_el.map(text).unwrap_or_default();
-        let state = if has_class(row, "warning") || status_text.contains("Возврат") || status_text.to_lowercase().contains("refund") {
+        let state = if has_class(row, "warning")
+            || status_text.contains("Возврат")
+            || status_text.to_lowercase().contains("refund")
+        {
             TradeState::Refunded
-        } else if has_class(row, "info") || status_el.map(|e| has_class(e, "text-primary")).unwrap_or(false) {
+        } else if has_class(row, "info")
+            || status_el
+                .map(|e| has_class(e, "text-primary"))
+                .unwrap_or(false)
+        {
             TradeState::Paid
         } else {
             TradeState::Closed
         };
         let desc = first_text(row, &S_DESC);
         let game = first_text(row, &S_MUTED);
-        let desc = if !game.is_empty() && desc.ends_with(&game) { desc[..desc.len() - game.len()].trim().to_string() } else { desc };
+        let desc = if !game.is_empty() && desc.ends_with(&game) {
+            desc[..desc.len() - game.len()].trim().to_string()
+        } else {
+            desc
+        };
         let mut peer_id = String::new();
         for e in row.select(&S_HREF) {
-            if let Some(c) = e.value().attr("data-href").and_then(|h| RE_USER.captures(h)) {
+            if let Some(c) = e
+                .value()
+                .attr("data-href")
+                .and_then(|h| RE_USER.captures(h))
+            {
                 peer_id = c[1].to_string();
                 break;
             }
@@ -126,7 +153,13 @@ pub fn parse_trade(html: &str) -> (Vec<TradeItem>, String) {
             date: first_text(row, &S_DATE),
         });
     }
-    let next = doc.select(&S_CONTINUE).next().and_then(|i| i.value().attr("value")).unwrap_or("").trim().to_string();
+    let next = doc
+        .select(&S_CONTINUE)
+        .next()
+        .and_then(|i| i.value().attr("value"))
+        .unwrap_or("")
+        .trim()
+        .to_string();
     (out, next)
 }
 
@@ -166,7 +199,11 @@ pub fn parse_amount(raw: &str) -> (f64, String) {
     } else {
         "₽"
     };
-    let digits: String = t.chars().filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect::<String>().replace(',', ".");
+    let digits: String = t
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '.' || *c == ',')
+        .collect::<String>()
+        .replace(',', ".");
     let norm = if digits.matches('.').count() > 1 {
         let (a, b) = digits.rsplit_once('.').unwrap();
         format!("{}.{}", a.replace('.', ""), b)
@@ -190,7 +227,16 @@ pub fn fmt_amount(v: f64, cur: &str) -> String {
     if frac > 0 {
         s = format!("{s},{frac:02}");
     }
-    format!("{}{s}\u{a0}{cur}", if v < 0.0 { "−" } else if v > 0.0 { "+" } else { "" })
+    format!(
+        "{}{s}\u{a0}{cur}",
+        if v < 0.0 {
+            "−"
+        } else if v > 0.0 {
+            "+"
+        } else {
+            ""
+        }
+    )
 }
 
 static S_TXN_STATUS: Lazy<Selector> = Lazy::new(|| sel(".tc-status, [class*='status']"));
@@ -205,10 +251,23 @@ fn txn_state(el: ElementRef) -> TxnState {
         texts.push_str(&text(e).to_lowercase());
         texts.push(' ');
     }
-    let has = |needle: &str| classes.iter().any(|c| c.contains("status") && c.contains(needle));
+    let has = |needle: &str| {
+        classes
+            .iter()
+            .any(|c| c.contains("status") && c.contains(needle))
+    };
     if has("cancel") || has("refund") || texts.contains("отмен") || texts.contains("cancel") {
         TxnState::Cancel
-    } else if has("wait") || has("pending") || has("process") || has("hold") || texts.contains("ожида") || texts.contains("обработ") || texts.contains("заморож") || texts.contains("waiting") || texts.contains("pending") {
+    } else if has("wait")
+        || has("pending")
+        || has("process")
+        || has("hold")
+        || texts.contains("ожида")
+        || texts.contains("обработ")
+        || texts.contains("заморож")
+        || texts.contains("waiting")
+        || texts.contains("pending")
+    {
         TxnState::Waiting
     } else {
         TxnState::Complete
@@ -220,7 +279,12 @@ pub fn parse_transactions(html: &str) -> (Vec<Txn>, String) {
     let doc = Html::parse_document(html);
     let mut out = Vec::new();
     for el in doc.select(&S_TXN) {
-        let id = el.value().attr("data-transaction").unwrap_or("").trim().to_string();
+        let id = el
+            .value()
+            .attr("data-transaction")
+            .unwrap_or("")
+            .trim()
+            .to_string();
         if id.is_empty() {
             continue;
         }
@@ -228,7 +292,10 @@ pub fn parse_transactions(html: &str) -> (Vec<Txn>, String) {
         let title = first_text(el, &S_TITLE);
         let amount_text = first_text(el, &S_PRICE);
         let (amount, currency) = parse_amount(&amount_text);
-        let order_id = RE_ORDER_ID.captures(&title).map(|c| c[1].to_string()).unwrap_or_default();
+        let order_id = RE_ORDER_ID
+            .captures(&title)
+            .map(|c| c[1].to_string())
+            .unwrap_or_default();
         out.push(Txn {
             id,
             title,
@@ -241,14 +308,23 @@ pub fn parse_transactions(html: &str) -> (Vec<Txn>, String) {
             order_id,
         });
     }
-    let next = doc.select(&S_CONTINUE).next().and_then(|i| i.value().attr("value")).unwrap_or("").trim().to_string();
+    let next = doc
+        .select(&S_CONTINUE)
+        .next()
+        .and_then(|i| i.value().attr("value"))
+        .unwrap_or("")
+        .trim()
+        .to_string();
     (out, next)
 }
 
 /// Сколько денег ещё в заморозке: приходы «в ожидании», по валютам.
 pub fn frozen(list: &[Txn]) -> Vec<(String, f64)> {
     let mut by: Vec<(String, f64)> = Vec::new();
-    for t in list.iter().filter(|t| t.state == TxnState::Waiting && t.amount > 0.0) {
+    for t in list
+        .iter()
+        .filter(|t| t.state == TxnState::Waiting && t.amount > 0.0)
+    {
         match by.iter_mut().find(|x| x.0 == t.currency) {
             Some(x) => x.1 += t.amount,
             None => by.push((t.currency.clone(), t.amount)),
@@ -268,8 +344,13 @@ fn add(by: &mut Vec<(String, f64)>, cur: &str, v: f64) {
 /// (и всё, что FunPay сам пометил как ожидающее).
 pub fn frozen_from_txns(list: &[Txn], now: chrono::NaiveDateTime) -> Vec<(String, f64)> {
     let mut by = Vec::new();
-    for t in list.iter().filter(|t| t.amount > 0.0 && t.state != TxnState::Cancel) {
-        let recent = crate::parse::parse_fp_date(&t.date, now).map(|d| now - d < chrono::Duration::hours(48)).unwrap_or(false);
+    for t in list
+        .iter()
+        .filter(|t| t.amount > 0.0 && t.state != TxnState::Cancel)
+    {
+        let recent = crate::parse::parse_fp_date(&t.date, now)
+            .map(|d| now - d < chrono::Duration::hours(48))
+            .unwrap_or(false);
         let is_order = !t.order_id.is_empty() || t.title.to_lowercase().contains("заказ");
         if t.state == TxnState::Waiting || (recent && is_order) {
             add(&mut by, &t.currency, t.amount);
@@ -282,7 +363,9 @@ pub fn frozen_from_txns(list: &[Txn], now: chrono::NaiveDateTime) -> Vec<(String
 pub fn frozen_from_sales(list: &[TradeItem], now: chrono::NaiveDateTime) -> Vec<(String, f64)> {
     let mut by = Vec::new();
     for t in list.iter().filter(|t| t.state == TradeState::Closed) {
-        let recent = crate::parse::parse_fp_date(&t.date, now).map(|d| now - d < chrono::Duration::hours(48)).unwrap_or(false);
+        let recent = crate::parse::parse_fp_date(&t.date, now)
+            .map(|d| now - d < chrono::Duration::hours(48))
+            .unwrap_or(false);
         if recent {
             let (v, cur) = parse_amount(&t.price);
             if v > 0.0 {
@@ -306,7 +389,11 @@ pub fn frozen_merge(a: Vec<(String, f64)>, b: Vec<(String, f64)>) -> Vec<(String
 }
 
 pub fn frozen_text(v: &[(String, f64)]) -> String {
-    v.iter().filter(|(_, x)| *x > 0.0).map(|(c, x)| fmt_amount(*x, c).trim_start_matches('+').to_string()).collect::<Vec<_>>().join(", ")
+    v.iter()
+        .filter(|(_, x)| *x > 0.0)
+        .map(|(c, x)| fmt_amount(*x, c).trim_start_matches('+').to_string())
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 #[cfg(test)]
@@ -315,12 +402,37 @@ mod frozen_tests {
 
     #[test]
     fn last_48_hours() {
-        let now = chrono::NaiveDate::from_ymd_opt(2026, 10, 29).unwrap().and_hms_opt(20, 0, 0).unwrap();
-        let t = |title: &str, date: &str, amount: f64| Txn { title: title.into(), date: date.into(), amount, currency: "₽".into(), ..Default::default() };
-        let v = vec![t("Заказ #A", "сегодня, 14:31", 100.0), t("Заказ #B", "вчера, 21:00", 50.0), t("Заказ #C", "25 октября, 12:00", 900.0), t("Вывод денег", "сегодня, 10:00", -30.0)];
+        let now = chrono::NaiveDate::from_ymd_opt(2026, 10, 29)
+            .unwrap()
+            .and_hms_opt(20, 0, 0)
+            .unwrap();
+        let t = |title: &str, date: &str, amount: f64| Txn {
+            title: title.into(),
+            date: date.into(),
+            amount,
+            currency: "₽".into(),
+            ..Default::default()
+        };
+        let v = vec![
+            t("Заказ #A", "сегодня, 14:31", 100.0),
+            t("Заказ #B", "вчера, 21:00", 50.0),
+            t("Заказ #C", "25 октября, 12:00", 900.0),
+            t("Вывод денег", "сегодня, 10:00", -30.0),
+        ];
         assert_eq!(frozen_from_txns(&v, now), vec![("₽".to_string(), 150.0)]);
-        let s = vec![TradeItem { state: TradeState::Closed, price: "290,94 ₽".into(), date: "сегодня, 11:00".into(), ..Default::default() }];
-        assert_eq!(frozen_text(&frozen_merge(frozen_from_txns(&v, now), frozen_from_sales(&s, now))), "290,94\u{a0}₽");
+        let s = vec![TradeItem {
+            state: TradeState::Closed,
+            price: "290,94 ₽".into(),
+            date: "сегодня, 11:00".into(),
+            ..Default::default()
+        }];
+        assert_eq!(
+            frozen_text(&frozen_merge(
+                frozen_from_txns(&v, now),
+                frozen_from_sales(&s, now)
+            )),
+            "290,94\u{a0}₽"
+        );
     }
 }
 
@@ -447,7 +559,11 @@ pub struct SalesStats {
 }
 
 fn money_text(sums: &[(String, f64)]) -> String {
-    let t: Vec<String> = sums.iter().filter(|(_, v)| *v > 0.0).map(|(c, v)| fmt_amount(*v, c).trim_start_matches('+').to_string()).collect();
+    let t: Vec<String> = sums
+        .iter()
+        .filter(|(_, v)| *v > 0.0)
+        .map(|(c, v)| fmt_amount(*v, c).trim_start_matches('+').to_string())
+        .collect();
     if t.is_empty() {
         "0".into()
     } else {
@@ -463,16 +579,25 @@ fn add_sum(sums: &mut Vec<(String, f64)>, cur: &str, v: f64) {
 }
 
 /// Считает статистику по продажам, которые новее cutoff (None: все).
-pub fn sales_stats(list: &[TradeItem], cutoff: Option<chrono::NaiveDateTime>, now: chrono::NaiveDateTime) -> SalesStats {
+pub fn sales_stats(
+    list: &[TradeItem],
+    cutoff: Option<chrono::NaiveDateTime>,
+    now: chrono::NaiveDateTime,
+) -> SalesStats {
     use std::collections::HashMap;
     let items: Vec<&TradeItem> = list
         .iter()
         .filter(|t| match cutoff {
             None => true,
-            Some(c) => crate::parse::parse_fp_date(&t.date, now).map(|d| d >= c).unwrap_or(false),
+            Some(c) => crate::parse::parse_fp_date(&t.date, now)
+                .map(|d| d >= c)
+                .unwrap_or(false),
         })
         .collect();
-    let mut s = SalesStats { orders: items.len(), ..Default::default() };
+    let mut s = SalesStats {
+        orders: items.len(),
+        ..Default::default()
+    };
     let mut earned = Vec::new();
     let mut pending = Vec::new();
     let mut buyers: HashMap<&str, usize> = HashMap::new();
@@ -512,13 +637,22 @@ pub fn sales_stats(list: &[TradeItem], cutoff: Option<chrono::NaiveDateTime>, no
     earned.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     s.earned = money_text(&earned);
     s.avg = match earned.first() {
-        Some((c, v)) if counted > 0 && s.closed > 0 => fmt_amount(v / s.closed as f64, c).trim_start_matches('+').to_string(),
+        Some((c, v)) if counted > 0 && s.closed > 0 => fmt_amount(v / s.closed as f64, c)
+            .trim_start_matches('+')
+            .to_string(),
         _ => "0".into(),
     };
     s.pending_sum = money_text(&pending);
     s.buyers = buyers.len();
-    let top = |m: &HashMap<&str, usize>| m.iter().max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0))).map(|(k, n)| (k.to_string(), *n));
-    s.top_buyer = top(&buyers).filter(|x| x.1 > 1).map(|x| x.0).unwrap_or_else(|| "нет".into());
+    let top = |m: &HashMap<&str, usize>| {
+        m.iter()
+            .max_by(|a, b| a.1.cmp(b.1).then(b.0.cmp(a.0)))
+            .map(|(k, n)| (k.to_string(), *n))
+    };
+    s.top_buyer = top(&buyers)
+        .filter(|x| x.1 > 1)
+        .map(|x| x.0)
+        .unwrap_or_else(|| "нет".into());
     s.top_item = top(&goods).map(|x| x.0).unwrap_or_else(|| "нет".into());
     s.top_game = top(&games).map(|x| x.0).unwrap_or_else(|| "нет".into());
     s.max_sale = if max.1.is_empty() { "0".into() } else { max.1 };
@@ -530,8 +664,19 @@ mod stats_tests {
     use super::*;
     #[test]
     fn counts() {
-        let now = chrono::NaiveDate::from_ymd_opt(2026, 11, 5).unwrap().and_hms_opt(12, 0, 0).unwrap();
-        let t = |st: TradeState, price: &str, peer: &str, date: &str| TradeItem { state: st, price: price.into(), peer: peer.into(), desc: "Ключ".into(), game: "Steam, Ключи".into(), date: date.into(), ..Default::default() };
+        let now = chrono::NaiveDate::from_ymd_opt(2026, 11, 5)
+            .unwrap()
+            .and_hms_opt(12, 0, 0)
+            .unwrap();
+        let t = |st: TradeState, price: &str, peer: &str, date: &str| TradeItem {
+            state: st,
+            price: price.into(),
+            peer: peer.into(),
+            desc: "Ключ".into(),
+            game: "Steam, Ключи".into(),
+            date: date.into(),
+            ..Default::default()
+        };
         let v = vec![
             t(TradeState::Closed, "100 ₽", "a", "сегодня, 10:00"),
             t(TradeState::Closed, "300 ₽", "a", "вчера, 10:00"),
@@ -540,7 +685,10 @@ mod stats_tests {
             t(TradeState::Closed, "70 ₽", "d", "1 октября, 10:00"),
         ];
         let s = sales_stats(&v, Some(now - chrono::Duration::days(7)), now);
-        assert_eq!((s.orders, s.closed, s.pending, s.refunds, s.buyers), (4, 2, 1, 1, 3));
+        assert_eq!(
+            (s.orders, s.closed, s.pending, s.refunds, s.buyers),
+            (4, 2, 1, 1, 3)
+        );
         assert_eq!(s.earned, "400\u{a0}₽");
         assert_eq!(s.avg, "200\u{a0}₽");
         assert_eq!(s.top_buyer, "a");
@@ -570,7 +718,10 @@ impl SalesCache {
     }
 
     pub fn load(uid: &str) -> Self {
-        std::fs::read_to_string(Self::path(uid)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+        std::fs::read_to_string(Self::path(uid))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
     }
 
     pub fn save(&self, uid: &str) {
@@ -581,11 +732,18 @@ impl SalesCache {
 
     /// Самая старая скачанная продажа.
     pub fn oldest(&self, now: chrono::NaiveDateTime) -> Option<chrono::NaiveDateTime> {
-        self.items.iter().rev().find_map(|t| crate::parse::parse_fp_date(&t.date, now))
+        self.items
+            .iter()
+            .rev()
+            .find_map(|t| crate::parse::parse_fp_date(&t.date, now))
     }
 
     /// Хватает ли скачанного на период с cutoff.
-    pub fn covers(&self, cutoff: Option<chrono::NaiveDateTime>, now: chrono::NaiveDateTime) -> bool {
+    pub fn covers(
+        &self,
+        cutoff: Option<chrono::NaiveDateTime>,
+        now: chrono::NaiveDateTime,
+    ) -> bool {
         self.complete || matches!((cutoff, self.oldest(now)), (Some(c), Some(o)) if o <= c)
     }
 

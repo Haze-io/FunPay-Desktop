@@ -1,47 +1,47 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod ai;
-mod anim;
-mod feat3;
-mod feat4;
-mod plugins;
-mod discord;
-mod feat5;
-mod feat6;
-mod proxy;
-mod wallpaper;
-mod widgets;
 mod album;
+mod anim;
 mod browser;
 mod cache;
 mod config;
+mod decor;
+mod demo;
+mod desc;
+mod discord;
 mod epic;
 mod feat;
 mod feat2;
-mod lots;
-mod popup;
-mod templates;
-mod update;
-mod demo;
-mod desc;
-mod decor;
-mod support;
-mod sup_ui;
-mod fptacc;
+mod feat3;
+mod feat4;
+mod feat5;
+mod feat6;
 mod fp;
 mod fpt;
+mod fptacc;
 mod gchat;
 mod imgcache;
 mod log;
+mod lots;
 mod money;
 mod parse;
+mod plugins;
+mod popup;
+mod proxy;
 mod shot;
 mod stickers;
+mod sup_ui;
+mod support;
 mod sys;
+mod templates;
 mod tgtheme;
 mod tour;
 mod tray;
 mod ui;
+mod update;
+mod wallpaper;
+mod widgets;
 mod worker;
 
 slint::include_modules!();
@@ -76,8 +76,16 @@ fn main() {
             // виджет на рабочем столе: без рамки и кнопки на панели задач, под окнами или поверх
             if widgets::creating() {
                 use slint::winit_030::winit::window::WindowLevel;
-                let level = if widgets::on_top() { WindowLevel::AlwaysOnTop } else { WindowLevel::AlwaysOnBottom };
-                let a = attrs.with_decorations(false).with_window_level(level).with_active(false).with_resizable(false);
+                let level = if widgets::on_top() {
+                    WindowLevel::AlwaysOnTop
+                } else {
+                    WindowLevel::AlwaysOnBottom
+                };
+                let a = attrs
+                    .with_decorations(false)
+                    .with_window_level(level)
+                    .with_active(false)
+                    .with_resizable(false);
                 #[cfg(windows)]
                 {
                     use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
@@ -88,7 +96,11 @@ fn main() {
             }
             if popup::creating() {
                 use slint::winit_030::winit::window::WindowLevel;
-                let a = attrs.with_decorations(false).with_window_level(WindowLevel::AlwaysOnTop).with_active(false).with_resizable(false);
+                let a = attrs
+                    .with_decorations(false)
+                    .with_window_level(WindowLevel::AlwaysOnTop)
+                    .with_active(false)
+                    .with_resizable(false);
                 #[cfg(windows)]
                 {
                     use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
@@ -151,7 +163,8 @@ fn main() {
     {
         let c = cfg.lock().unwrap();
         if c.win_w >= 240.0 && c.win_h >= 170.0 {
-            app.window().set_size(slint::LogicalSize::new(c.win_w, c.win_h));
+            app.window()
+                .set_size(slint::LogicalSize::new(c.win_w, c.win_h));
         }
     }
     let wcfg = cfg.clone();
@@ -193,29 +206,41 @@ fn main() {
     }
 
     let slow = slint::Timer::default();
-    slow.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(3), || {
-        with_ui(|u| {
-            u.sweep_pending();
-            u.apply_theme();
-        });
-    });
+    slow.start(
+        slint::TimerMode::Repeated,
+        std::time::Duration::from_secs(3),
+        || {
+            with_ui(|u| {
+                u.sweep_pending();
+                u.apply_theme();
+            });
+        },
+    );
     let fast = slint::Timer::default();
-    fast.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(160), || {
-        with_ui(|u| u.browser_tick());
-        match tray::poll() {
-            Some(tray::Action::Show) => {
-                with_ui(|u| u.show_window());
+    fast.start(
+        slint::TimerMode::Repeated,
+        std::time::Duration::from_millis(160),
+        || {
+            with_ui(|u| u.browser_tick());
+            match tray::poll() {
+                Some(tray::Action::Show) => {
+                    with_ui(|u| u.show_window());
+                }
+                Some(tray::Action::Quit) => quit_app(),
+                None => {}
             }
-            Some(tray::Action::Quit) => quit_app(),
-            None => {}
-        }
-    });
+        },
+    );
 
     // виджеты и Discord: сводка с FunPay раз в 5 минут
     let stats = slint::Timer::default();
-    stats.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(300), || {
-        with_ui(|u| u.stats_tick());
-    });
+    stats.start(
+        slint::TimerMode::Repeated,
+        std::time::Duration::from_secs(300),
+        || {
+            with_ui(|u| u.stats_tick());
+        },
+    );
     slint::Timer::single_shot(std::time::Duration::from_millis(600), || {
         with_ui(|u| {
             u.sync_desk();
@@ -225,9 +250,13 @@ fn main() {
     });
     // отложенные сообщения и расписание "Не беспокоить"
     let later = slint::Timer::default();
-    later.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(15), || {
-        with_ui(|u| u.sched_tick());
-    });
+    later.start(
+        slint::TimerMode::Repeated,
+        std::time::Duration::from_secs(15),
+        || {
+            with_ui(|u| u.sched_tick());
+        },
+    );
 
     // фон: значок в трее, автозапуск, второй запуск показывает это окно
     tray::init();
@@ -262,7 +291,10 @@ fn quit_app() {
 fn save_size(weak: &slint::Weak<AppWindow>, cfg: &Arc<Mutex<config::Config>>) {
     if let Some(a) = weak.upgrade() {
         use slint::winit_030::WinitWindowAccessor;
-        let max = a.window().with_winit_window(|w| w.is_maximized()).unwrap_or(false);
+        let max = a
+            .window()
+            .with_winit_window(|w| w.is_maximized())
+            .unwrap_or(false);
         if !max {
             let s = a.window().size().to_logical(a.window().scale_factor());
             let mut c = cfg.lock().unwrap();
@@ -273,7 +305,12 @@ fn save_size(weak: &slint::Weak<AppWindow>, cfg: &Arc<Mutex<config::Config>>) {
     }
 }
 
-pub fn setup(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, tx: std::sync::mpsc::Sender<Cmd>, demo: bool) {
+pub fn setup(
+    app: &AppWindow,
+    cfg: Arc<Mutex<config::Config>>,
+    tx: std::sync::mpsc::Sender<Cmd>,
+    demo: bool,
+) {
     let chats_model = Rc::new(VecModel::<ChatRow>::default());
     let msgs_model = Rc::new(VecModel::<MsgRow>::default());
     let st = app.global::<St>();
@@ -291,9 +328,13 @@ pub fn setup(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, tx: std::sync::mp
         st.set_logged_in(!c.golden_key.is_empty() || demo);
         st.set_chats_loading(true);
         st.set_webview_ok(browser::available());
+        st.set_linux_platform(cfg!(target_os = "linux"));
         st.set_keep_background(c.keep_background);
         st.set_autostart(c.autostart);
-        st.set_tray_ok(cfg!(windows));
+        st.set_tray_ok(cfg!(any(
+            windows,
+            all(target_os = "linux", feature = "linux-tray")
+        )));
     }
 
     let loader = imgcache::ImgLoader::new(4, |d| {
@@ -430,14 +471,21 @@ pub fn setup(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, tx: std::sync::mp
         else {
             return;
         };
-        let res = std::fs::read_to_string(&path).ok().and_then(|s| gk_from_backup(&s));
+        let res = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| gk_from_backup(&s));
         with_ui(|u| match res {
             Some(gk) => {
                 u.login_busy(true);
                 u.send(Cmd::Login(gk));
             }
             None => {
-                u.st(|s| s.set_login_error("Не нашёл golden_key в этом файле. Нужен бэкап из приложения FunPay Tools.".into()));
+                u.st(|s| {
+                    s.set_login_error(
+                        "Не нашёл golden_key в этом файле. Нужен бэкап из приложения FunPay Tools."
+                            .into(),
+                    )
+                });
             }
         });
     });
@@ -508,13 +556,25 @@ pub fn setup(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, tx: std::sync::mp
     api.on_copy_range(|t, a, b| {
         let part = byte_slice(&t, a, b);
         let ok = !part.is_empty() && set_clipboard_text(&part);
-        with_ui(|u| u.toast(if ok { "Скопировано" } else { "Не получилось скопировать" }));
+        with_ui(|u| {
+            u.toast(if ok {
+                "Скопировано"
+            } else {
+                "Не получилось скопировать"
+            })
+        });
     });
     // выделенные протяжкой сообщения: "Автор [дата время]" и текст, как при копировании в Telegram
     api.on_copy_msgs(|a, b| {
         let text = with_ui(|u| u.selected_msgs_text(a, b)).unwrap_or_default();
         let ok = !text.is_empty() && set_clipboard_text(&text);
-        with_ui(|u| u.toast(if ok { "Сообщения скопированы" } else { "Не получилось скопировать" }));
+        with_ui(|u| {
+            u.toast(if ok {
+                "Сообщения скопированы"
+            } else {
+                "Не получилось скопировать"
+            })
+        });
     });
     api.on_msel_count(|a, b| with_ui(|u| u.selected_msgs_count(a, b)).unwrap_or(0));
     api.on_cut_range(|t, a, b| {
@@ -544,7 +604,15 @@ pub fn setup(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, tx: std::sync::mp
         }
         (lo + ins.len()) as i32
     });
-    api.on_rgb_hex(|r, g, b| format!("#{:02X}{:02X}{:02X}", r.clamp(0, 255), g.clamp(0, 255), b.clamp(0, 255)).into());
+    api.on_rgb_hex(|r, g, b| {
+        format!(
+            "#{:02X}{:02X}{:02X}",
+            r.clamp(0, 255),
+            g.clamp(0, 255),
+            b.clamp(0, 255)
+        )
+        .into()
+    });
     api.on_load_older(|| {
         with_ui(|u| u.load_older());
     });
@@ -559,7 +627,13 @@ pub fn setup(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, tx: std::sync::mp
     });
     api.on_copy_text(|t| {
         let ok = set_clipboard_text(t.trim_end_matches('\u{00A0}'));
-        with_ui(|u| u.toast(if ok { "Скопировано" } else { "Не получилось скопировать" }));
+        with_ui(|u| {
+            u.toast(if ok {
+                "Скопировано"
+            } else {
+                "Не получилось скопировать"
+            })
+        });
     });
     api.on_retry(|k| {
         with_ui(|u| u.retry(k.to_string()));
@@ -673,7 +747,10 @@ pub fn setup(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, tx: std::sync::mp
         with_ui(|u| u.desc_save(t.to_string()));
     });
     api.on_open_log(|| {
-        let _ = std::fs::OpenOptions::new().create(true).append(true).open(log::path());
+        let _ = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log::path());
         sys::open_external(&log::path().to_string_lossy());
     });
     api.on_pane_back(|| {
@@ -769,7 +846,8 @@ fn setup_features(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, demo: bool) 
     {
         let c = cfg.lock().unwrap();
         st.set_epic_anim(c.epic_anim);
-        st.set_auto_update(c.auto_update);
+        st.set_auto_update(c.auto_update && !cfg!(target_os = "linux"));
+        st.set_upd_supported(!cfg!(target_os = "linux"));
     }
     with_ui(|u| {
         u.rebuild_templates();
@@ -782,7 +860,12 @@ fn setup_features(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, demo: bool) 
                 (c.golden_key.clone(), c.accounts.clone())
             };
             if let Some(a) = accs.iter().find(|a| !gk.is_empty() && a.golden_key == gk) {
-                u.me = ui::Me { id: a.id.clone(), name: a.name.clone(), avatar: a.avatar.clone(), balance: String::new() };
+                u.me = ui::Me {
+                    id: a.id.clone(),
+                    name: a.name.clone(),
+                    avatar: a.avatar.clone(),
+                    balance: String::new(),
+                };
                 u.update_me();
                 let id = a.id.clone();
                 u.load_cache_for(&id);
@@ -800,7 +883,11 @@ fn setup_features(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, demo: bool) 
     let api = app.global::<Api>();
 
     // обучение при первом запуске (в демо только по FPT_TOUR)
-    let start_tour = if demo { std::env::var("FPT_TOUR").is_ok() } else { !cfg.lock().unwrap().tour_done };
+    let start_tour = if demo {
+        std::env::var("FPT_TOUR").is_ok()
+    } else {
+        !cfg.lock().unwrap().tour_done
+    };
     if start_tour {
         slint::Timer::single_shot(std::time::Duration::from_millis(900), || {
             with_ui(|u| u.tour_start());
@@ -826,7 +913,9 @@ fn setup_features(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, demo: bool) 
     api.on_plugin_open(|id| with_ui(|u| u.plugin_open(id.to_string())).unwrap_or(()));
     api.on_plugin_close(|| with_ui(|u| u.plugin_close()).unwrap_or(()));
     api.on_plugin_ui_click(|c| with_ui(|u| u.plugin_ui_click(c.to_string())).unwrap_or(()));
-    api.on_plugin_ui_set(|k, v, c| with_ui(|u| u.plugin_ui_set(k.to_string(), v.to_string(), c.to_string())).unwrap_or(()));
+    api.on_plugin_ui_set(|k, v, c| {
+        with_ui(|u| u.plugin_ui_set(k.to_string(), v.to_string(), c.to_string())).unwrap_or(())
+    });
     api.on_plugin_install_file(|| with_ui(|u| u.plugin_install_file()).unwrap_or(()));
     api.on_plugin_delete(|| with_ui(|u| u.plugin_delete()).unwrap_or(()));
     api.on_plugin_docs(|| with_ui(|u| u.plugin_docs()).unwrap_or(()));
@@ -847,23 +936,57 @@ fn setup_features(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, demo: bool) 
     api.on_lot_delete(|id| {
         with_ui(|u| u.lot_delete(id.to_string()));
     });
-    api.on_sup_open(|| { with_ui(|u| u.sup_open()); });
-    api.on_sup_refresh(|| { with_ui(|u| u.sup_refresh()); });
-    api.on_sup_more(|| { with_ui(|u| u.sup_more()); });
-    api.on_sup_filter_set(|i| { with_ui(|u| u.sup_filter_set(i)); });
-    api.on_sup_ticket(|id| { with_ui(|u| u.sup_ticket(id.to_string())); });
-    api.on_sup_back(|| { with_ui(|u| u.sup_back()); });
-    api.on_sup_new(|| { with_ui(|u| u.sup_new()); });
-    api.on_sup_cat_pick(|i| { with_ui(|u| u.sup_cat_pick(i)); });
-    api.on_sup_field(|n, v| { with_ui(|u| u.sup_field(n.to_string(), v.to_string())); });
-    api.on_sup_pick(|n, i| { with_ui(|u| u.sup_pick(n.to_string(), i)); });
-    api.on_sup_create(|m| { with_ui(|u| u.sup_create(m.to_string())); });
-    api.on_sup_reply(|m| { with_ui(|u| u.sup_reply(m.to_string())); });
-    api.on_sup_attach(|| { with_ui(|u| u.sup_attach()); });
-    api.on_sup_files_clear(|| { with_ui(|u| u.sup_files_clear()); });
-    api.on_sup_close_ticket(|| { with_ui(|u| u.sup_close_ticket()); });
-    api.on_sup_web(|| { with_ui(|u| u.sup_web()); });
-    api.on_sup_file_open(|s| { with_ui(|u| u.sup_file_open(s.to_string())); });
+    api.on_sup_open(|| {
+        with_ui(|u| u.sup_open());
+    });
+    api.on_sup_refresh(|| {
+        with_ui(|u| u.sup_refresh());
+    });
+    api.on_sup_more(|| {
+        with_ui(|u| u.sup_more());
+    });
+    api.on_sup_filter_set(|i| {
+        with_ui(|u| u.sup_filter_set(i));
+    });
+    api.on_sup_ticket(|id| {
+        with_ui(|u| u.sup_ticket(id.to_string()));
+    });
+    api.on_sup_back(|| {
+        with_ui(|u| u.sup_back());
+    });
+    api.on_sup_new(|| {
+        with_ui(|u| u.sup_new());
+    });
+    api.on_sup_cat_pick(|i| {
+        with_ui(|u| u.sup_cat_pick(i));
+    });
+    api.on_sup_field(|n, v| {
+        with_ui(|u| u.sup_field(n.to_string(), v.to_string()));
+    });
+    api.on_sup_pick(|n, i| {
+        with_ui(|u| u.sup_pick(n.to_string(), i));
+    });
+    api.on_sup_create(|m| {
+        with_ui(|u| u.sup_create(m.to_string()));
+    });
+    api.on_sup_reply(|m| {
+        with_ui(|u| u.sup_reply(m.to_string()));
+    });
+    api.on_sup_attach(|| {
+        with_ui(|u| u.sup_attach());
+    });
+    api.on_sup_files_clear(|| {
+        with_ui(|u| u.sup_files_clear());
+    });
+    api.on_sup_close_ticket(|| {
+        with_ui(|u| u.sup_close_ticket());
+    });
+    api.on_sup_web(|| {
+        with_ui(|u| u.sup_web());
+    });
+    api.on_sup_file_open(|s| {
+        with_ui(|u| u.sup_file_open(s.to_string()));
+    });
     api.on_lot_web(|id| {
         with_ui(|u| u.lot_web(id.to_string()));
     });
@@ -1004,7 +1127,11 @@ fn setup_features(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, demo: bool) 
         with_ui(|u| u.acc_decor_save());
     });
     api.on_open_contact(|c| {
-        sys::open_external(if c == "ds" { "https://discord.gg/c8A9v58CQw" } else { "https://t.me/fptools" });
+        sys::open_external(if c == "ds" {
+            "https://discord.gg/c8A9v58CQw"
+        } else {
+            "https://t.me/fptools"
+        });
     });
     api.on_pop_set(|k, v| {
         with_ui(|u| u.pop_set(&k, v));
@@ -1013,6 +1140,10 @@ fn setup_features(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, demo: bool) 
         with_ui(|u| u.pop_test());
     });
     api.on_set_auto_update(|v| {
+        if cfg!(target_os = "linux") {
+            set_cfg(|c| c.auto_update = false);
+            return;
+        }
         set_cfg(|c| c.auto_update = v);
         if v {
             with_ui(|u| u.upd_check(false));
@@ -1035,11 +1166,15 @@ fn setup_features(app: &AppWindow, cfg: Arc<Mutex<config::Config>>, demo: bool) 
         });
         let c3 = cfg.clone();
         let t = slint::Timer::default();
-        t.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(4 * 3600), move || {
-            if c3.lock().unwrap().auto_update {
-                with_ui(|u| u.upd_check(false));
-            }
-        });
+        t.start(
+            slint::TimerMode::Repeated,
+            std::time::Duration::from_secs(4 * 3600),
+            move || {
+                if c3.lock().unwrap().auto_update {
+                    with_ui(|u| u.upd_check(false));
+                }
+            },
+        );
         std::mem::forget(t);
     }
 }
@@ -1050,8 +1185,14 @@ fn gk_from_backup(s: &str) -> Option<String> {
     // 1) Привычная структура бэкапа приложения: берём активный аккаунт.
     if let Some(acc) = v.get("accounts") {
         if let Some(list) = acc.get("accounts").and_then(|a| a.as_array()) {
-            let active = acc.get("active_account_id").and_then(|a| a.as_str()).unwrap_or("");
-            let pick = list.iter().find(|a| a.get("id").and_then(|i| i.as_str()) == Some(active)).or_else(|| list.first());
+            let active = acc
+                .get("active_account_id")
+                .and_then(|a| a.as_str())
+                .unwrap_or("");
+            let pick = list
+                .iter()
+                .find(|a| a.get("id").and_then(|i| i.as_str()) == Some(active))
+                .or_else(|| list.first());
             if let Some(gk) = pick.and_then(|p| gk_field(p)) {
                 return Some(gk);
             }
@@ -1098,16 +1239,27 @@ fn set_cfg(f: impl FnOnce(&mut config::Config)) {
 
 /// Ctrl+V: если в буфере картинка, открываем окно отправки. Иначе обычная вставка текста.
 fn paste_image() -> bool {
-    let Ok(mut cb) = arboard::Clipboard::new() else { return false };
-    let Ok(img) = cb.get_image() else { return false };
+    let Ok(mut cb) = arboard::Clipboard::new() else {
+        return false;
+    };
+    let Ok(img) = cb.get_image() else {
+        return false;
+    };
     save_clipboard_image(img)
 }
 
 fn save_clipboard_image(img: arboard::ImageData) -> bool {
-    let Some(buf) = image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.bytes.into_owned()) else { return false };
+    let Some(buf) =
+        image::RgbaImage::from_raw(img.width as u32, img.height as u32, img.bytes.into_owned())
+    else {
+        return false;
+    };
     let dir = imgcache::cache_dir().join("outgoing");
     let _ = std::fs::create_dir_all(&dir);
-    let path = dir.join(format!("paste_{}.png", chrono::Utc::now().timestamp_millis()));
+    let path = dir.join(format!(
+        "paste_{}.png",
+        chrono::Utc::now().timestamp_millis()
+    ));
     if buf.save(&path).is_err() {
         return false;
     }
@@ -1118,7 +1270,11 @@ fn save_clipboard_image(img: arboard::ImageData) -> bool {
 /// Невидимый хвост из неразрывных пробелов (место под время в пузыре) отрезаем.
 fn byte_slice(t: &str, a: i32, b: i32) -> String {
     let (lo, hi) = (a.min(b).max(0) as usize, a.max(b).max(0) as usize);
-    let s = if lo < hi && hi <= t.len() && t.is_char_boundary(lo) && t.is_char_boundary(hi) { &t[lo..hi] } else { t };
+    let s = if lo < hi && hi <= t.len() && t.is_char_boundary(lo) && t.is_char_boundary(hi) {
+        &t[lo..hi]
+    } else {
+        t
+    };
     s.trim_end_matches('\u{00A0}').to_string()
 }
 
@@ -1162,12 +1318,33 @@ fn paste_clipboard() -> slint::SharedString {
 }
 
 fn save_image(url: String) {
-    let name = url.rsplit('/').next().unwrap_or("image.jpg").split('?').next().unwrap_or("image.jpg").to_string();
-    let Some(path) = rfd::FileDialog::new().set_title("Сохранить картинку").set_file_name(&name).save_file() else { return };
+    let name = url
+        .rsplit('/')
+        .next()
+        .unwrap_or("image.jpg")
+        .split('?')
+        .next()
+        .unwrap_or("image.jpg")
+        .to_string();
+    let Some(path) = rfd::FileDialog::new()
+        .set_title("Сохранить картинку")
+        .set_file_name(&name)
+        .save_file()
+    else {
+        return;
+    };
     std::thread::spawn(move || {
         let client = fp::http_client(40);
-        let ok = imgcache::fetch_bytes(&client, &url).map(|b| std::fs::write(&path, b).is_ok()).unwrap_or(false);
-        post(move |u| u.toast(if ok { "Картинка сохранена" } else { "Не удалось сохранить" }));
+        let ok = imgcache::fetch_bytes(&client, &url)
+            .map(|b| std::fs::write(&path, b).is_ok())
+            .unwrap_or(false);
+        post(move |u| {
+            u.toast(if ok {
+                "Картинка сохранена"
+            } else {
+                "Не удалось сохранить"
+            })
+        });
     });
 }
 
@@ -1179,10 +1356,21 @@ fn copy_image(url: String) {
             let img = image::load_from_memory(&b).ok()?.to_rgba8();
             let (w, h) = (img.width() as usize, img.height() as usize);
             let mut cb = arboard::Clipboard::new().ok()?;
-            cb.set_image(arboard::ImageData { width: w, height: h, bytes: std::borrow::Cow::Owned(img.into_raw()) }).ok()
+            cb.set_image(arboard::ImageData {
+                width: w,
+                height: h,
+                bytes: std::borrow::Cow::Owned(img.into_raw()),
+            })
+            .ok()
         })()
         .is_some();
-        post(move |u| u.toast(if ok { "Картинка скопирована" } else { "Не удалось скопировать" }));
+        post(move |u| {
+            u.toast(if ok {
+                "Картинка скопирована"
+            } else {
+                "Не удалось скопировать"
+            })
+        });
     });
 }
 
@@ -1203,9 +1391,14 @@ fn change_avatar() {
             let side = img.width().min(img.height());
             let x = (img.width() - side) / 2;
             let y = (img.height() - side) / 2;
-            let sq = img.crop_imm(x, y, side, side).resize_exact(400, 400, image::imageops::FilterType::Lanczos3);
+            let sq = img.crop_imm(x, y, side, side).resize_exact(
+                400,
+                400,
+                image::imageops::FilterType::Lanczos3,
+            );
             let mut out = Vec::new();
-            sq.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).map_err(|e| e.to_string())?;
+            sq.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+                .map_err(|e| e.to_string())?;
             Ok(out)
         })();
         match res {

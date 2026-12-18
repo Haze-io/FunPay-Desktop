@@ -22,9 +22,12 @@ pub const DOCS_URL: &str = "https://funpay.tools/DAID.md";
 pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/XaviersDev/FunPayTools-Site/refs/heads/main/catalog/desktopplugins.json";
 
 static CFG: OnceCell<Arc<Mutex<Config>>> = OnceCell::new();
-static RUNNING: Lazy<Mutex<HashMap<String, Sender<Msg>>>> = Lazy::new(|| Mutex::new(HashMap::new()));
-static STORAGE: Lazy<Mutex<HashMap<String, BTreeMap<String, String>>>> = Lazy::new(|| Mutex::new(HashMap::new()));
-static LOGS: Lazy<Mutex<HashMap<String, VecDeque<String>>>> = Lazy::new(|| Mutex::new(HashMap::new()));
+static RUNNING: Lazy<Mutex<HashMap<String, Sender<Msg>>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+static STORAGE: Lazy<Mutex<HashMap<String, BTreeMap<String, String>>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+static LOGS: Lazy<Mutex<HashMap<String, VecDeque<String>>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
 /// Своя сессия FunPay для плагинов (тот же аккаунт, отдельный поток запросов).
 static PFP: Lazy<Mutex<Option<Fp>>> = Lazy::new(|| Mutex::new(None));
 /// Разрешения на опасные действия: плагин → разрешено навсегда.
@@ -59,9 +62,18 @@ pub struct Builtin {
 }
 
 pub const BUILTINS: &[Builtin] = &[
-    Builtin { id: "builtin.autoraise", code: include_str!("../plugins/autoraise.js") },
-    Builtin { id: "builtin.reviewreply", code: include_str!("../plugins/reviewreply.js") },
-    Builtin { id: "builtin.automsg", code: include_str!("../plugins/automsg.js") },
+    Builtin {
+        id: "builtin.autoraise",
+        code: include_str!("../plugins/autoraise.js"),
+    },
+    Builtin {
+        id: "builtin.reviewreply",
+        code: include_str!("../plugins/reviewreply.js"),
+    },
+    Builtin {
+        id: "builtin.automsg",
+        code: include_str!("../plugins/automsg.js"),
+    },
 ];
 
 pub fn init(cfg: Arc<Mutex<Config>>) {
@@ -90,7 +102,15 @@ pub fn files_dir(id: &str) -> PathBuf {
 }
 
 fn safe(id: &str) -> String {
-    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' }).collect()
+    id.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
 }
 
 /// Метаданные из комментариев в начале файла: // @name, @author, @version, @description, @banner.
@@ -101,9 +121,13 @@ pub fn parse_meta(code: &str) -> Meta {
         if t.is_empty() {
             continue;
         }
-        let Some(rest) = t.strip_prefix("//") else { break };
+        let Some(rest) = t.strip_prefix("//") else {
+            break;
+        };
         let rest = rest.trim();
-        let Some(rest) = rest.strip_prefix('@') else { continue };
+        let Some(rest) = rest.strip_prefix('@') else {
+            continue;
+        };
         let (k, v) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
         let v = v.trim().to_string();
         match k {
@@ -129,13 +153,23 @@ pub fn list() -> Vec<Meta> {
         out.push(m);
     }
     let mut files: Vec<PathBuf> = std::fs::read_dir(dir())
-        .map(|r| r.flatten().map(|e| e.path()).filter(|p| p.extension().map(|e| e == "js").unwrap_or(false)).collect())
+        .map(|r| {
+            r.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().map(|e| e == "js").unwrap_or(false))
+                .collect()
+        })
         .unwrap_or_default();
     files.sort();
     for p in files {
-        let Ok(code) = std::fs::read_to_string(&p) else { continue };
+        let Ok(code) = std::fs::read_to_string(&p) else {
+            continue;
+        };
         let mut m = parse_meta(&code);
-        let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let stem = p
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_default();
         m.id = format!("user.{stem}");
         if m.name.is_empty() {
             m.name = stem;
@@ -161,14 +195,30 @@ pub fn install(code: &str, hint: &str) -> Result<String, String> {
         return Err("Это не похоже на плагин: в начале файла нет строки // @name".into());
     }
     let base: String = {
-        let src = if hint.is_empty() { meta.name.clone() } else { hint.to_string() };
+        let src = if hint.is_empty() {
+            meta.name.clone()
+        } else {
+            hint.to_string()
+        };
         let s: String = src
             .to_lowercase()
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() { c } else if c.is_alphanumeric() { translit(c) } else { '_' })
+            .map(|c| {
+                if c.is_ascii_alphanumeric() {
+                    c
+                } else if c.is_alphanumeric() {
+                    translit(c)
+                } else {
+                    '_'
+                }
+            })
             .collect();
         let s = s.trim_matches('_').to_string();
-        if s.is_empty() { "plugin".into() } else { s.chars().take(40).collect() }
+        if s.is_empty() {
+            "plugin".into()
+        } else {
+            s.chars().take(40).collect()
+        }
     };
     let path = dir().join(format!("{base}.js"));
     std::fs::write(&path, code).map_err(|e| format!("Не удалось сохранить плагин: {e}"))?;
@@ -177,7 +227,10 @@ pub fn install(code: &str, hint: &str) -> Result<String, String> {
 
 /// Версия как список чисел: "1.0.6-android" → [1, 0, 6].
 fn ver_nums(v: &str) -> Vec<u64> {
-    v.split(|c: char| !c.is_ascii_digit()).filter(|p| !p.is_empty()).filter_map(|p| p.parse().ok()).collect()
+    v.split(|c: char| !c.is_ascii_digit())
+        .filter(|p| !p.is_empty())
+        .filter_map(|p| p.parse().ok())
+        .collect()
 }
 
 pub fn ver_newer(new: &str, old: &str) -> bool {
@@ -192,7 +245,9 @@ pub fn update_from(code: &str) -> Option<(String, String, String)> {
     if fresh.name.is_empty() || fresh.version.is_empty() {
         return None;
     }
-    let cur = list().into_iter().find(|m| !m.builtin && m.name.to_lowercase() == fresh.name.to_lowercase())?;
+    let cur = list()
+        .into_iter()
+        .find(|m| !m.builtin && m.name.to_lowercase() == fresh.name.to_lowercase())?;
     if !ver_newer(&fresh.version, &cur.version) {
         return None;
     }
@@ -222,9 +277,16 @@ pub fn check_updates() -> Vec<(String, String, String)> {
         .cloned()
         .unwrap_or_default()
         .iter()
-        .filter_map(|e| e.get("pluginUrl").and_then(|v| v.as_str()).map(String::from))
+        .filter_map(|e| {
+            e.get("pluginUrl")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+        })
         .collect();
-    for m in list().into_iter().filter(|m| !m.builtin && m.update_url.starts_with("https://")) {
+    for m in list()
+        .into_iter()
+        .filter(|m| !m.builtin && m.update_url.starts_with("https://"))
+    {
         if !urls.contains(&m.update_url) {
             urls.push(m.update_url);
         }
@@ -233,7 +295,15 @@ pub fn check_updates() -> Vec<(String, String, String)> {
         if !url.starts_with("https://") {
             continue;
         }
-        let Some(code) = c.get(&url).send().ok().filter(|r| r.status().is_success()).and_then(|r| r.text().ok()) else { continue };
+        let Some(code) = c
+            .get(&url)
+            .send()
+            .ok()
+            .filter(|r| r.status().is_success())
+            .and_then(|r| r.text().ok())
+        else {
+            continue;
+        };
         if let Some((id, name, ver)) = update_from(&code) {
             log(&id, &format!("Плагин обновлён из каталога до версии {ver}"));
             if is_running(&id) {
@@ -254,26 +324,32 @@ pub fn start_updater() {
     if UPDATER.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
-    let _ = std::thread::Builder::new().name("plugin updates".into()).spawn(|| {
-        std::thread::sleep(Duration::from_secs(20));
-        loop {
-            let done = check_updates();
-            if !done.is_empty() {
-                crate::ui::post(move |u| {
-                    u.rebuild_plugins();
-                    let names: Vec<String> = done.iter().map(|(_, n, v)| format!("{n} {v}")).collect();
-                    u.toast(&format!("Плагины обновлены: {}", names.join(", ")));
-                });
+    let _ = std::thread::Builder::new()
+        .name("plugin updates".into())
+        .spawn(|| {
+            std::thread::sleep(Duration::from_secs(20));
+            loop {
+                let done = check_updates();
+                if !done.is_empty() {
+                    crate::ui::post(move |u| {
+                        u.rebuild_plugins();
+                        let names: Vec<String> =
+                            done.iter().map(|(_, n, v)| format!("{n} {v}")).collect();
+                        u.toast(&format!("Плагины обновлены: {}", names.join(", ")));
+                    });
+                }
+                std::thread::sleep(Duration::from_secs(3 * 3600));
             }
-            std::thread::sleep(Duration::from_secs(3 * 3600));
-        }
-    });
+        });
 }
 
 fn translit(c: char) -> char {
     const RU: &str = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
     const EN: &str = "abvgdeejziiklmnoprstufhccss_y_eua";
-    RU.chars().position(|x| x == c).and_then(|i| EN.chars().nth(i)).unwrap_or('_')
+    RU.chars()
+        .position(|x| x == c)
+        .and_then(|i| EN.chars().nth(i))
+        .unwrap_or('_')
 }
 
 pub fn remove(id: &str) {
@@ -369,7 +445,11 @@ pub fn reset_session() {
 }
 
 pub fn logs(id: &str) -> Vec<String> {
-    LOGS.lock().unwrap().get(id).map(|v| v.iter().cloned().collect()).unwrap_or_default()
+    LOGS.lock()
+        .unwrap()
+        .get(id)
+        .map(|v| v.iter().cloned().collect())
+        .unwrap_or_default()
 }
 
 thread_local! {
@@ -418,7 +498,10 @@ fn storage_load(id: &str) -> BTreeMap<String, String> {
     if let Some(m) = g.get(id) {
         return m.clone();
     }
-    let m: BTreeMap<String, String> = std::fs::read_to_string(storage_path(id)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    let m: BTreeMap<String, String> = std::fs::read_to_string(storage_path(id))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default();
     g.insert(id.to_string(), m.clone());
     m
 }
@@ -437,7 +520,10 @@ pub fn storage_set(id: &str, key: &str, val: Option<&str>) {
             m.remove(key);
         }
     }
-    let _ = std::fs::write(storage_path(id), serde_json::to_string_pretty(&m).unwrap_or_default());
+    let _ = std::fs::write(
+        storage_path(id),
+        serde_json::to_string_pretty(&m).unwrap_or_default(),
+    );
     STORAGE.lock().unwrap().insert(id.to_string(), m);
 }
 
@@ -528,7 +614,11 @@ fn run(id: &str, code: &str, rx: Receiver<Msg>) -> Result<(), String> {
             let f = Function::new(ctx.clone(), move |tid: i64, ms: f64, repeat: bool| {
                 let ms = ms.max(if repeat { 50.0 } else { 0.0 });
                 let d = Duration::from_millis(ms as u64);
-                t.borrow_mut().push(Timer { id: tid, due: Instant::now() + d, every: if repeat { Some(d) } else { None } });
+                t.borrow_mut().push(Timer {
+                    id: tid,
+                    due: Instant::now() + d,
+                    every: if repeat { Some(d) } else { None },
+                });
             })
             .map_err(|e| e.to_string())?;
             g.set("__timer", f).map_err(|e| e.to_string())?;
@@ -542,14 +632,19 @@ fn run(id: &str, code: &str, rx: Receiver<Msg>) -> Result<(), String> {
             g.set("__cleartimer", f).map_err(|e| e.to_string())?;
         }
         g.set("PLUGIN_ID", pid.clone()).map_err(|e| e.to_string())?;
-        g.set("PLUGIN_SLOT_KEY", format!("settings_{pid}")).map_err(|e| e.to_string())?;
+        g.set("PLUGIN_SLOT_KEY", format!("settings_{pid}"))
+            .map_err(|e| e.to_string())?;
         Ok(())
     });
     setup?;
 
     let exec = |src: &str, what: &str| {
         deadline.store(now_ms() + 20_000, Ordering::Relaxed);
-        let r = ctx.with(|ctx| ctx.eval::<(), _>(src).catch(&ctx).map_err(|e| e.to_string()));
+        let r = ctx.with(|ctx| {
+            ctx.eval::<(), _>(src)
+                .catch(&ctx)
+                .map_err(|e| e.to_string())
+        });
         deadline.store(i64::MAX, Ordering::Relaxed);
         if let Err(e) = r {
             log(id, &format!("Ошибка ({what}): {e}"));
@@ -578,14 +673,19 @@ fn run(id: &str, code: &str, rx: Receiver<Msg>) -> Result<(), String> {
 
     loop {
         let next = timers.borrow().iter().map(|t| t.due).min();
-        let wait = next.map(|d| d.saturating_duration_since(Instant::now())).unwrap_or(Duration::from_secs(3600));
+        let wait = next
+            .map(|d| d.saturating_duration_since(Instant::now()))
+            .unwrap_or(Duration::from_secs(3600));
         match rx.recv_timeout(wait) {
             Ok(Msg::Stop) | Err(RecvTimeoutError::Disconnected) => break,
             Ok(Msg::Event(name, data)) => {
                 exec(&format!("__emit({}, {});", js_str(&name), data), &name);
             }
             Ok(Msg::Eval(src)) => exec(&src, "интерфейс"),
-            Ok(Msg::SetState(k, v)) => exec(&format!("__uiSet({}, {});", js_str(&k), js_str(&v)), "интерфейс"),
+            Ok(Msg::SetState(k, v)) => exec(
+                &format!("__uiSet({}, {});", js_str(&k), js_str(&v)),
+                "интерфейс",
+            ),
             Err(RecvTimeoutError::Timeout) => {}
         }
         // сработавшие таймеры
@@ -636,8 +736,24 @@ fn js_str(s: &str) -> String {
 fn host(id: &str, name: &str, args: &str) -> String {
     let a: Vec<Value> = serde_json::from_str(args).unwrap_or_default();
     CURRENT.with(|c| *c.borrow_mut() = id.to_string());
-    let safe = name.starts_with("storage.") || name.starts_with("ui.") || matches!(name, "app.log" | "app.toast" | "app.pickImage" | "app.saveBase64Image" | "app.version" | "app.platform" | "app.vibrate" | "app.updateWidgets");
-    let res = if !safe && settings_only(id) { Err(String::new()) } else { call(id, name, &a) };
+    let safe = name.starts_with("storage.")
+        || name.starts_with("ui.")
+        || matches!(
+            name,
+            "app.log"
+                | "app.toast"
+                | "app.pickImage"
+                | "app.saveBase64Image"
+                | "app.version"
+                | "app.platform"
+                | "app.vibrate"
+                | "app.updateWidgets"
+        );
+    let res = if !safe && settings_only(id) {
+        Err(String::new())
+    } else {
+        call(id, name, &a)
+    };
     CURRENT.with(|c| c.borrow_mut().clear());
     let r = match res {
         Ok(v) => json!({ "ok": v }),
@@ -674,7 +790,14 @@ fn with_fp<R>(f: impl FnOnce(&mut Fp) -> Result<R, String>) -> Result<R, String>
     let (gk, cookies) = {
         let c = cfg().ok_or("Нет настроек")?;
         let c = c.lock().unwrap();
-        (c.golden_key.clone(), if c.cookies_for == c.golden_key { c.cookies.clone() } else { Default::default() })
+        (
+            c.golden_key.clone(),
+            if c.cookies_for == c.golden_key {
+                c.cookies.clone()
+            } else {
+                Default::default()
+            },
+        )
     };
     if gk.is_empty() {
         return Err("Сначала войдите в аккаунт FunPay".into());
@@ -1028,7 +1151,11 @@ fn msg_json(m: &crate::parse::Message, me: &str, node: &str) -> Value {
 fn resolve_peer(node: &str, me: &str) -> String {
     let parts: Vec<&str> = node.split('-').collect();
     if parts.len() == 3 && parts[0] == "users" {
-        return if parts[1] == me { parts[2].to_string() } else { parts[1].to_string() };
+        return if parts[1] == me {
+            parts[2].to_string()
+        } else {
+            parts[1].to_string()
+        };
     }
     node.to_string()
 }
@@ -1039,9 +1166,17 @@ fn sensitive(url: &str, method: &str) -> bool {
         return false;
     }
     let path = url.splitn(4, '/').nth(3).unwrap_or("").to_lowercase();
-    ["account/", "withdraw", "finance/withdraw", "security", "user/password", "user/email", "account/logout"]
-        .iter()
-        .any(|p| path.starts_with(p))
+    [
+        "account/",
+        "withdraw",
+        "finance/withdraw",
+        "security",
+        "user/password",
+        "user/email",
+        "account/logout",
+    ]
+    .iter()
+    .any(|p| path.starts_with(p))
 }
 
 /// Спросить пользователя. Поток плагина ждёт ответа, интерфейс не блокируется.
@@ -1064,11 +1199,31 @@ fn ask_permission(id: &str, what: &str) -> Result<(), String> {
 
 /// opts: { proxy: "ip:порт:логин:пароль" или "socks5://…", timeout: секунды }. К FunPay прокси не применяется:
 /// у FunPay свой прокси аккаунта из настроек программы.
-fn network(id: &str, method: &str, url: &str, body: Option<&Value>, headers: Option<&Value>, opts: Option<&Value>) -> Result<Value, String> {
+fn network(
+    id: &str,
+    method: &str,
+    url: &str,
+    body: Option<&Value>,
+    headers: Option<&Value>,
+    opts: Option<&Value>,
+) -> Result<Value, String> {
     let opts = opts.cloned().unwrap_or(Value::Null);
-    let proxy_raw = opts.get("proxy").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
-    let timeout = opts.get("timeout").and_then(|v| v.as_u64()).unwrap_or(30).clamp(3, 120);
-    let method = if method.is_empty() { "GET".to_string() } else { method.to_uppercase() };
+    let proxy_raw = opts
+        .get("proxy")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let timeout = opts
+        .get("timeout")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(30)
+        .clamp(3, 120);
+    let method = if method.is_empty() {
+        "GET".to_string()
+    } else {
+        method.to_uppercase()
+    };
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("Нужен адрес, начинающийся с https://".into());
     }
@@ -1080,19 +1235,34 @@ fn network(id: &str, method: &str, url: &str, body: Option<&Value>, headers: Opt
     };
     if let Value::Object(m) = hv {
         for (k, v) in m {
-            hs.push((k, v.as_str().map(String::from).unwrap_or_else(|| v.to_string())));
+            hs.push((
+                k,
+                v.as_str()
+                    .map(String::from)
+                    .unwrap_or_else(|| v.to_string()),
+            ));
         }
     }
-    let ct = hs.iter().find(|(k, _)| k.eq_ignore_ascii_case("content-type")).map(|x| x.1.clone());
+    let ct = hs
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+        .map(|x| x.1.clone());
     let body: Option<(String, Vec<u8>)> = match body {
         None | Some(Value::Null) => None,
-        Some(Value::String(t)) => Some((ct.clone().unwrap_or_else(|| "application/x-www-form-urlencoded; charset=UTF-8".into()), t.clone().into_bytes())),
+        Some(Value::String(t)) => Some((
+            ct.clone()
+                .unwrap_or_else(|| "application/x-www-form-urlencoded; charset=UTF-8".into()),
+            t.clone().into_bytes(),
+        )),
         // объект: отправляем как форму (так FunPay принимает почти всё)
         Some(Value::Object(m)) => {
             let mut parts = Vec::new();
             for (k, v) in m {
                 let push = |parts: &mut Vec<String>, k: &str, v: &Value| {
-                    let val = v.as_str().map(String::from).unwrap_or_else(|| v.to_string());
+                    let val = v
+                        .as_str()
+                        .map(String::from)
+                        .unwrap_or_else(|| v.to_string());
                     parts.push(format!("{}={}", urlenc(k), urlenc(&val)));
                 };
                 match v {
@@ -1104,7 +1274,10 @@ fn network(id: &str, method: &str, url: &str, body: Option<&Value>, headers: Opt
                     _ => push(&mut parts, k, v),
                 }
             }
-            Some(("application/x-www-form-urlencoded; charset=UTF-8".into(), parts.join("&").into_bytes()))
+            Some((
+                "application/x-www-form-urlencoded; charset=UTF-8".into(),
+                parts.join("&").into_bytes(),
+            ))
         }
         Some(v) => Some(("application/json".into(), v.to_string().into_bytes())),
     };
@@ -1124,7 +1297,8 @@ fn network(id: &str, method: &str, url: &str, body: Option<&Value>, headers: Opt
         let p = crate::proxy::normalize(crate::proxy::kind_of(&proxy_raw), &proxy_raw)?;
         crate::fp::client_with(timeout, true, Some(&p))?
     };
-    let m = reqwest::Method::from_bytes(method.as_bytes()).map_err(|_| "Неизвестный метод запроса".to_string())?;
+    let m = reqwest::Method::from_bytes(method.as_bytes())
+        .map_err(|_| "Неизвестный метод запроса".to_string())?;
     let mut rb = client.request(m, url);
     for (k, v) in &hs {
         rb = rb.header(k.as_str(), v.as_str());
@@ -1147,7 +1321,10 @@ fn network(id: &str, method: &str, url: &str, body: Option<&Value>, headers: Opt
         if k.as_str().eq_ignore_ascii_case("set-cookie") {
             continue;
         }
-        headers.insert(k.to_string(), Value::String(v.to_str().unwrap_or("").to_string()));
+        headers.insert(
+            k.to_string(),
+            Value::String(v.to_str().unwrap_or("").to_string()),
+        );
     }
     let text = r.text().unwrap_or_default();
     let json_body = serde_json::from_str::<Value>(&text).ok();
@@ -1158,7 +1335,9 @@ fn urlenc(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
             _ => out.push_str(&format!("%{b:02X}")),
         }
     }
@@ -1170,22 +1349,31 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
         return with_fp(|fp| fp.raw("GET", url, None, &[]).map(|r| r.1.into_bytes()));
     }
     let client = crate::fp::http_client_follow(30);
-    crate::imgcache::fetch_bytes(&client, url).ok_or_else(|| "Не удалось скачать картинку".to_string())
+    crate::imgcache::fetch_bytes(&client, url)
+        .ok_or_else(|| "Не удалось скачать картинку".to_string())
 }
 
 fn pick_image(id: &str) -> Result<Value, String> {
     // окно выбора файла открываем в потоке интерфейса
     let (tx, rx) = channel::<Option<PathBuf>>();
     crate::ui::post(move |_| {
-        let p = rfd::FileDialog::new().set_title("Картинка").add_filter("Картинки", &["png", "jpg", "jpeg", "gif", "webp", "bmp"]).pick_file();
+        let p = rfd::FileDialog::new()
+            .set_title("Картинка")
+            .add_filter("Картинки", &["png", "jpg", "jpeg", "gif", "webp", "bmp"])
+            .pick_file();
         let _ = tx.send(p);
     });
-    let Some(p) = rx.recv().ok().flatten() else { return Ok(Value::Null) };
+    let Some(p) = rx.recv().ok().flatten() else {
+        return Ok(Value::Null);
+    };
     let bytes = std::fs::read(&p).map_err(|_| "Не удалось прочитать файл".to_string())?;
     if image::guess_format(&bytes).is_err() {
         return Err("Это не картинка".into());
     }
-    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "png".into());
+    let ext = p
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_else(|| "png".into());
     let name = format!("img_{}.{ext}", chrono::Utc::now().timestamp_millis());
     let dst = files_dir(id).join(name);
     std::fs::write(&dst, bytes).map_err(|e| e.to_string())?;
@@ -1195,7 +1383,9 @@ fn pick_image(id: &str) -> Result<Value, String> {
 fn save_data_uri(id: &str, uri: &str) -> Result<String, String> {
     use base64::Engine;
     let b64 = uri.split(',').nth(1).unwrap_or(uri);
-    let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| "Неверный base64".to_string())?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64.trim())
+        .map_err(|_| "Неверный base64".to_string())?;
     let ext = match image::guess_format(&bytes) {
         Ok(image::ImageFormat::Png) => "png",
         Ok(image::ImageFormat::Gif) => "gif",
@@ -1203,7 +1393,10 @@ fn save_data_uri(id: &str, uri: &str) -> Result<String, String> {
         Ok(_) => "jpg",
         Err(_) => return Err("Это не картинка".into()),
     };
-    let dst = files_dir(id).join(format!("img_{}.{ext}", chrono::Utc::now().timestamp_millis()));
+    let dst = files_dir(id).join(format!(
+        "img_{}.{ext}",
+        chrono::Utc::now().timestamp_millis()
+    ));
     std::fs::write(&dst, bytes).map_err(|e| e.to_string())?;
     Ok(dst.to_string_lossy().to_string())
 }
@@ -1213,20 +1406,31 @@ fn image_bytes(id: &str, img: &str) -> Result<(Vec<u8>, String, String), String>
     let bytes = if img.starts_with("data:") {
         use base64::Engine;
         let b64 = img.split(',').nth(1).unwrap_or("");
-        base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| "Неверный base64".to_string())?
+        base64::engine::general_purpose::STANDARD
+            .decode(b64.trim())
+            .map_err(|_| "Неверный base64".to_string())?
     } else if img.starts_with("http") {
         fetch(img)?
     } else {
         let p = PathBuf::from(img.trim_start_matches("file://"));
         // только файлы плагина: чужие файлы с диска плагин отправить не может
-        let base = files_dir(id).canonicalize().unwrap_or_else(|_| files_dir(id));
-        let full = p.canonicalize().map_err(|_| "Файл картинки не найден".to_string())?;
+        let base = files_dir(id)
+            .canonicalize()
+            .unwrap_or_else(|_| files_dir(id));
+        let full = p
+            .canonicalize()
+            .map_err(|_| "Файл картинки не найден".to_string())?;
         if !full.starts_with(&base) {
-            return Err("Отправлять можно только картинки, выбранные через fpt.app.pickImage".into());
+            return Err(
+                "Отправлять можно только картинки, выбранные через fpt.app.pickImage".into(),
+            );
         }
         std::fs::read(&full).map_err(|_| "Файл картинки не найден".to_string())?
     };
-    let tmp = std::env::temp_dir().join(format!("fpt_plugin_{}.img", chrono::Utc::now().timestamp_millis()));
+    let tmp = std::env::temp_dir().join(format!(
+        "fpt_plugin_{}.img",
+        chrono::Utc::now().timestamp_millis()
+    ));
     let ext = match image::guess_format(&bytes) {
         Ok(image::ImageFormat::Png) => "png",
         Ok(image::ImageFormat::Gif) => "gif",
@@ -1256,28 +1460,53 @@ pub fn order_events(fp: &mut Fp, events: Vec<Value>) -> Result<(), String> {
     if !any_running() {
         return Ok(());
     }
-    let uids: Vec<String> = events.iter().filter_map(|e| e.pointer("/order/order_uid").and_then(|u| u.as_str()).map(String::from)).collect();
+    let uids: Vec<String> = events
+        .iter()
+        .filter_map(|e| {
+            e.pointer("/order/order_uid")
+                .and_then(|u| u.as_str())
+                .map(String::from)
+        })
+        .collect();
     let orders = fp.orders_api(&uids)?;
     for e in &events {
         let ty = e.get("type").and_then(|t| t.as_str()).unwrap_or("");
-        let uid = e.pointer("/order/order_uid").and_then(|u| u.as_str()).unwrap_or("");
+        let uid = e
+            .pointer("/order/order_uid")
+            .and_then(|u| u.as_str())
+            .unwrap_or("");
         let Some(o) = orders.get(uid) else { continue };
         let ev = match ty {
-            "order.paid" if o.get("status").and_then(|s| s.as_str()) == Some("paid") => "onNewOrder",
+            "order.paid" if o.get("status").and_then(|s| s.as_str()) == Some("paid") => {
+                "onNewOrder"
+            }
             "order.closed" => "onOrderConfirmed",
             "order.refunded" | "order.partially_refunded" => "onOrderRefunded",
             _ => continue,
         };
         let i_am_buyer = o.get("role").and_then(|r| r.as_str()) == Some("buyer");
-        let buyer = o.pointer("/buyer/name").and_then(|n| n.as_str()).unwrap_or("").to_string();
-        let node = o.pointer("/chat/node_name").and_then(|n| n.as_str()).unwrap_or("").to_string();
+        let buyer = o
+            .pointer("/buyer/name")
+            .and_then(|n| n.as_str())
+            .unwrap_or("")
+            .to_string();
+        let node = o
+            .pointer("/chat/node_name")
+            .and_then(|n| n.as_str())
+            .unwrap_or("")
+            .to_string();
         let chat_id = fp.chat_id_by_name(&node).unwrap_or(node);
         let text = match ev {
             "onNewOrder" => format!("Покупатель {buyer} оплатил заказ #{uid}."),
-            "onOrderConfirmed" => format!("Покупатель {buyer} подтвердил успешное выполнение заказа #{uid}."),
+            "onOrderConfirmed" => {
+                format!("Покупатель {buyer} подтвердил успешное выполнение заказа #{uid}.")
+            }
             _ => format!("Продавец вернул деньги покупателю {buyer} по заказу #{uid}."),
         };
-        emit(ev, json!({ "orderId": uid, "chatId": chat_id, "buyerName": buyer, "text": text, "iAmBuyer": i_am_buyer, "messageId": Value::Null }));
+        emit(
+            ev,
+            json!({ "orderId": uid, "chatId": chat_id, "buyerName": buyer, "text": text, "iAmBuyer": i_am_buyer, "messageId": Value::Null }),
+        );
     }
     Ok(())
 }
@@ -1297,15 +1526,22 @@ pub fn chats_changed(list: Vec<(crate::parse::ChatItem, u64)>) {
                 let (msgs, _, _) = fp.history(&chat.id, None, &mut ctx)?;
                 Ok((me, my_name, msgs))
             });
-            let Ok((me, my_name, msgs)) = res else { continue };
+            let Ok((me, my_name, msgs)) = res else {
+                continue;
+            };
             for m in msgs.into_iter().filter(|m| m.id > prev) {
                 let mut data = msg_json(&m, &me, &chat.id);
-                data["username"] = Value::String(if m.author_id == "0" || m.author.is_empty() { chat.name.clone() } else { m.author.clone() });
+                data["username"] = Value::String(if m.author_id == "0" || m.author.is_empty() {
+                    chat.name.clone()
+                } else {
+                    m.author.clone()
+                });
                 data["chatName"] = Value::String(chat.name.clone());
                 emit("onNewMessage", data);
                 if let Some((ev, order, buyer)) = system_event(&m.text) {
                     // оплату, подтверждение и возврат при работающей ленте событий берём из неё
-                    if FEED_ACTIVE.load(std::sync::atomic::Ordering::Relaxed) && ev != "onNewReview" {
+                    if FEED_ACTIVE.load(std::sync::atomic::Ordering::Relaxed) && ev != "onNewReview"
+                    {
                         continue;
                     }
                     let i_am_buyer = !my_name.is_empty() && buyer.eq_ignore_ascii_case(&my_name);
@@ -1319,25 +1555,44 @@ pub fn chats_changed(list: Vec<(crate::parse::ChatItem, u64)>) {
     });
 }
 
-static RE_ORDER: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"#([A-Z0-9]{6,12})").unwrap());
-static RE_BUYER: Lazy<regex::Regex> = Lazy::new(|| regex::Regex::new(r"(?i)(?:покупатель|buyer|покупець)\s+(\S+)").unwrap());
+static RE_ORDER: Lazy<regex::Regex> =
+    Lazy::new(|| regex::Regex::new(r"#([A-Z0-9]{6,12})").unwrap());
+static RE_BUYER: Lazy<regex::Regex> =
+    Lazy::new(|| regex::Regex::new(r"(?i)(?:покупатель|buyer|покупець)\s+(\S+)").unwrap());
 
 /// Оповещения FunPay → событие, номер заказа, ник покупателя.
 pub fn system_event(text: &str) -> Option<(&'static str, String, String)> {
     let l = text.to_lowercase();
-    let ev = if l.contains("оплатил заказ") || l.contains("has paid for order") || l.contains("сплатив замовлення") {
+    let ev = if l.contains("оплатил заказ")
+        || l.contains("has paid for order")
+        || l.contains("сплатив замовлення")
+    {
         "onNewOrder"
-    } else if l.contains("подтвердил успешное выполнение заказа") || l.contains("confirmed that order") || l.contains("підтвердив успішне виконання") {
+    } else if l.contains("подтвердил успешное выполнение заказа")
+        || l.contains("confirmed that order")
+        || l.contains("підтвердив успішне виконання")
+    {
         "onOrderConfirmed"
-    } else if l.contains("написал отзыв к заказу") || l.contains("изменил отзыв к заказу") || l.contains("has given feedback") || l.contains("написав відгук") || l.contains("змінив відгук") {
+    } else if l.contains("написал отзыв к заказу")
+        || l.contains("изменил отзыв к заказу")
+        || l.contains("has given feedback")
+        || l.contains("написав відгук")
+        || l.contains("змінив відгук")
+    {
         "onNewReview"
-    } else if l.contains("вернул деньги покупателю") || l.contains("has refunded") || l.contains("повернув гроші") {
+    } else if l.contains("вернул деньги покупателю")
+        || l.contains("has refunded")
+        || l.contains("повернув гроші")
+    {
         "onOrderRefunded"
     } else {
         return None;
     };
     let order = RE_ORDER.captures(text)?.get(1)?.as_str().to_string();
-    let buyer = RE_BUYER.captures(text).map(|c| c[1].trim_end_matches(['.', ',']).to_string()).unwrap_or_default();
+    let buyer = RE_BUYER
+        .captures(text)
+        .map(|c| c[1].trim_end_matches(['.', ',']).to_string())
+        .unwrap_or_default();
     Some((ev, order, buyer))
 }
 
@@ -1367,7 +1622,10 @@ mod tests {
         assert_eq!(storage_get(&id, "b").as_deref(), Some("2,4,6"));
         assert_eq!(storage_get(&id, "n").as_deref(), Some("3"));
         assert_eq!(storage_get(&id, "p").as_deref(), Some("5"));
-        assert_eq!(storage_get(&id, "o").as_deref(), Some("ABC123:user.t_engine_test"));
+        assert_eq!(
+            storage_get(&id, "o").as_deref(),
+            Some("ABC123:user.t_engine_test")
+        );
         assert_eq!(storage_get(&id, "j").as_deref(), Some(r#"{"x":1}"#));
         assert!(is_running(&id));
         remove(&id);
@@ -1375,7 +1633,10 @@ mod tests {
 
     #[test]
     fn builtins_parse() {
-        let extra = [("catalog.greeting", include_str!("../plugins/catalog/greeting.js"))];
+        let extra = [(
+            "catalog.greeting",
+            include_str!("../plugins/catalog/greeting.js"),
+        )];
         let all = BUILTINS.iter().map(|b| (b.id, b.code)).chain(extra);
         for (id, code) in all {
             let b = Builtin { id, code };
@@ -1386,7 +1647,10 @@ mod tests {
             let ctx = Context::full(&rt).unwrap();
             ctx.with(|ctx| {
                 let src = format!("(function(){{ return; {} }})", b.code);
-                let r: Result<(), _> = ctx.eval::<(), _>(src).catch(&ctx).map_err(|e| e.to_string());
+                let r: Result<(), _> = ctx
+                    .eval::<(), _>(src)
+                    .catch(&ctx)
+                    .map_err(|e| e.to_string());
                 assert!(r.is_ok(), "{}: {:?}", b.id, r);
             });
         }
@@ -1394,14 +1658,36 @@ mod tests {
 
     #[test]
     fn meta_and_events() {
-        assert!(ver_newer("1.1.0", "1.0.6") && ver_newer("1.0.6-android", "1.0.5") && ver_newer("1.1", "1.0.9") && ver_newer("1.0.1", "1.0"));
-        assert!(!ver_newer("1.0.0", "1.0.0") && !ver_newer("1.0", "1.0.1") && !ver_newer("", "1.0") && !ver_newer("2.2.2", "2.2.2"));
+        assert!(
+            ver_newer("1.1.0", "1.0.6")
+                && ver_newer("1.0.6-android", "1.0.5")
+                && ver_newer("1.1", "1.0.9")
+                && ver_newer("1.0.1", "1.0")
+        );
+        assert!(
+            !ver_newer("1.0.0", "1.0.0")
+                && !ver_newer("1.0", "1.0.1")
+                && !ver_newer("", "1.0")
+                && !ver_newer("2.2.2", "2.2.2")
+        );
         let m = parse_meta("// @name Тест\n// @author Я\n// @version 1.2\n// @description Делает дело\nfpt.app.log('x');\n// @name потом");
-        assert_eq!((m.name.as_str(), m.author.as_str(), m.version.as_str()), ("Тест", "Я", "1.2"));
-        let (e, o, b) = system_event("Покупатель darkness21 оплатил заказ #F88412AB. Steam-ключ").unwrap();
-        assert_eq!((e, o.as_str(), b.as_str()), ("onNewOrder", "F88412AB", "darkness21"));
+        assert_eq!(
+            (m.name.as_str(), m.author.as_str(), m.version.as_str()),
+            ("Тест", "Я", "1.2")
+        );
+        let (e, o, b) =
+            system_event("Покупатель darkness21 оплатил заказ #F88412AB. Steam-ключ").unwrap();
+        assert_eq!(
+            (e, o.as_str(), b.as_str()),
+            ("onNewOrder", "F88412AB", "darkness21")
+        );
         assert_eq!(system_event("Покупатель VifitRay подтвердил успешное выполнение заказа #L2HZYKWX и отправил деньги").unwrap().0, "onOrderConfirmed");
-        assert_eq!(system_event("Покупатель VifitRay написал отзыв к заказу #L2HZYKWX.").unwrap().0, "onNewReview");
+        assert_eq!(
+            system_event("Покупатель VifitRay написал отзыв к заказу #L2HZYKWX.")
+                .unwrap()
+                .0,
+            "onNewReview"
+        );
         assert!(system_event("привет").is_none());
         assert!(sensitive("https://funpay.com/account/settings", "POST"));
         assert!(!sensitive("https://funpay.com/account/settings", "GET"));

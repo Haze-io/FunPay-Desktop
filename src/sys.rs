@@ -1,4 +1,4 @@
-//! Системное: уведомления Windows (клик открывает чат), звук, тема системы, ссылки.
+//! Системное: уведомления, звук, тема системы, ссылки.
 
 pub const AUMID: &str = "XaviersDev.FunPayTools.Desktop";
 
@@ -13,7 +13,8 @@ pub fn register_app() {
     // значок в уведомлениях: стрелки FunPay
     let _ = std::fs::write(&icon, ARROWS_PNG);
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    if let Ok((key, _)) = hkcu.create_subkey(format!("Software\\Classes\\AppUserModelId\\{AUMID}")) {
+    if let Ok((key, _)) = hkcu.create_subkey(format!("Software\\Classes\\AppUserModelId\\{AUMID}"))
+    {
         let _ = key.set_value("DisplayName", &"FunPay Tools");
         let _ = key.set_value("IconUri", &icon.to_string_lossy().to_string());
         let _ = key.set_value("IconBackgroundColor", &"FFFFFFFF");
@@ -61,13 +62,22 @@ pub fn notify(title: &str, body: &str, on_click: impl Fn() + Send + Sync + 'stat
     {
         let _ = on_click;
         std::thread::spawn(move || {
-            let _ = notify_rust::Notification::new().summary(&title).body(&body).appname("FunPay Tools").show();
+            let _ = notify_rust::Notification::new()
+                .summary(&title)
+                .body(&body)
+                .appname("FunPay Tools")
+                .show();
         });
     }
 }
 
 /// Уведомление Windows со стрелками FunPay слева (или без значка).
-pub fn notify_with_icon(title: &str, body: &str, icon: bool, on_click: impl Fn() + Send + Sync + 'static) {
+pub fn notify_with_icon(
+    title: &str,
+    body: &str,
+    icon: bool,
+    on_click: impl Fn() + Send + Sync + 'static,
+) {
     let title = title.to_string();
     let body: String = body.chars().take(240).collect();
     #[cfg(windows)]
@@ -98,7 +108,11 @@ pub fn notify_with_icon(title: &str, body: &str, icon: bool, on_click: impl Fn()
     {
         let _ = (icon, on_click);
         std::thread::spawn(move || {
-            let _ = notify_rust::Notification::new().summary(&title).body(&body).appname("FunPay Tools").show();
+            let _ = notify_rust::Notification::new()
+                .summary(&title)
+                .body(&body)
+                .appname("FunPay Tools")
+                .show();
         });
     }
 }
@@ -118,9 +132,10 @@ pub fn play_sound() {
     if v <= 0 {
         return;
     }
-    #[cfg(windows)]
     std::thread::spawn(move || {
-        let Ok(stream) = rodio::OutputStreamBuilder::open_default_stream() else { return };
+        let Ok(stream) = rodio::OutputStreamBuilder::open_default_stream() else {
+            return;
+        };
         let sink = rodio::Sink::connect_new(stream.mixer());
         // громкость по слуху: квадрат делает ползунок ровнее
         let k = v as f32 / 100.0;
@@ -130,8 +145,6 @@ pub fn play_sound() {
             sink.sleep_until_end();
         }
     });
-    #[cfg(not(windows))]
-    let _ = PUSH_MP3;
 }
 
 /// Тёмная ли тема у Windows для приложений.

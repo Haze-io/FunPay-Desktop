@@ -135,15 +135,27 @@ fn now_ms() -> i64 {
 }
 
 pub fn frame_url(id: i32) -> String {
-    FRAMES.iter().find(|f| f.0 == id).map(|f| format!("{BASE}{}", f.2)).unwrap_or_default()
+    FRAMES
+        .iter()
+        .find(|f| f.0 == id)
+        .map(|f| format!("{BASE}{}", f.2))
+        .unwrap_or_default()
 }
 
 pub fn banner_url(id: i32) -> String {
-    BANNERS.iter().find(|b| b.0 == id).map(|b| format!("{BASE}{}", b.2)).unwrap_or_default()
+    BANNERS
+        .iter()
+        .find(|b| b.0 == id)
+        .map(|b| format!("{BASE}{}", b.2))
+        .unwrap_or_default()
 }
 
 pub fn banner_ar(id: i32) -> f32 {
-    BANNERS.iter().find(|b| b.0 == id).map(|b| b.3).unwrap_or(14.0)
+    BANNERS
+        .iter()
+        .find(|b| b.0 == id)
+        .map(|b| b.3)
+        .unwrap_or(14.0)
 }
 
 fn cache_path() -> std::path::PathBuf {
@@ -166,7 +178,10 @@ fn parse(body: &str) -> Option<HashMap<String, Entry>> {
         out.insert(
             k.clone(),
             Entry {
-                n: e.get("n").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+                n: e.get("n")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 f: int(e.get("f")).unwrap_or(0) as i32,
                 b: int(e.get("b")).unwrap_or(0) as i32,
                 fu: int(e.get("fu")),
@@ -189,7 +204,9 @@ pub fn load(on_ready: impl Fn() + Send + 'static) {
         let client = crate::fp::http_client_follow(20);
         for u in URLS {
             let url = format!("{u}?t={}", now_ms());
-            let Ok(r) = client.get(&url).send() else { continue };
+            let Ok(r) = client.get(&url).send() else {
+                continue;
+            };
             if !r.status().is_success() {
                 continue;
             }
@@ -216,8 +233,16 @@ pub fn active(uid: &str) -> (i32, i32) {
     }
     let m = map().lock().unwrap();
     let Some(e) = m.get(uid) else { return (0, 0) };
-    let f = if e.f > 0 && e.fu.map(|t| t > now).unwrap_or(true) { e.f } else { 0 };
-    let b = if e.b > 0 && e.bu.map(|t| t > now).unwrap_or(true) { e.b } else { 0 };
+    let f = if e.f > 0 && e.fu.map(|t| t > now).unwrap_or(true) {
+        e.f
+    } else {
+        0
+    };
+    let b = if e.b > 0 && e.bu.map(|t| t > now).unwrap_or(true) {
+        e.b
+    } else {
+        0
+    };
     (f, b)
 }
 
@@ -231,10 +256,22 @@ pub fn uid_by_name(name: &str) -> String {
         return String::new();
     }
     let m = map().lock().unwrap();
-    m.iter().find(|(_, e)| e.n.eq_ignore_ascii_case(name)).map(|(k, _)| k.clone()).unwrap_or_default()
+    m.iter()
+        .find(|(_, e)| e.n.eq_ignore_ascii_case(name))
+        .map(|(k, _)| k.clone())
+        .unwrap_or_default()
 }
 
 /// Для демо и скриншотов.
 pub fn demo_set(uid: &str, name: &str, f: i32, b: i32) {
-    map().lock().unwrap().insert(uid.to_string(), Entry { n: name.to_string(), f, b, fu: None, bu: None });
+    map().lock().unwrap().insert(
+        uid.to_string(),
+        Entry {
+            n: name.to_string(),
+            f,
+            b,
+            fu: None,
+            bu: None,
+        },
+    );
 }

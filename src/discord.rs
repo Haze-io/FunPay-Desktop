@@ -130,7 +130,13 @@ fn activity_cmd(a: Option<&Act>) -> Value {
             "instance": false,
         });
         if !a.buttons.is_empty() {
-            v["buttons"] = Value::Array(a.buttons.iter().take(2).map(|(l, u)| json!({ "label": clip(l, 31), "url": u })).collect());
+            v["buttons"] = Value::Array(
+                a.buttons
+                    .iter()
+                    .take(2)
+                    .map(|(l, u)| json!({ "label": clip(l, 31), "url": u }))
+                    .collect(),
+            );
         }
         v
     });
@@ -156,12 +162,19 @@ impl<T: Read + Write + Send> Pipe for T {}
 fn open(i: u32) -> Option<Box<dyn Pipe>> {
     #[cfg(windows)]
     {
-        let f = std::fs::OpenOptions::new().read(true).write(true).open(format!(r"\\.\pipe\discord-ipc-{i}")).ok()?;
+        let f = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(format!(r"\\.\pipe\discord-ipc-{i}"))
+            .ok()?;
         Some(Box::new(f))
     }
     #[cfg(unix)]
     {
-        let dir = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"].iter().find_map(|k| std::env::var(k).ok()).unwrap_or_else(|| "/tmp".into());
+        let dir = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
+            .iter()
+            .find_map(|k| std::env::var(k).ok())
+            .unwrap_or_else(|| "/tmp".into());
         let s = std::os::unix::net::UnixStream::connect(format!("{dir}/discord-ipc-{i}")).ok()?;
         let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
         Some(Box::new(s))
@@ -224,7 +237,12 @@ mod tests {
     use super::*;
     #[test]
     fn frames() {
-        let a = Act { details: "x".into(), state: "Продаж сегодня: 3".into(), buttons: vec![("FunPay Tools".into(), "https://funpay.tools".into())], start: 1 };
+        let a = Act {
+            details: "x".into(),
+            state: "Продаж сегодня: 3".into(),
+            buttons: vec![("FunPay Tools".into(), "https://funpay.tools".into())],
+            start: 1,
+        };
         let v = activity_cmd(Some(&a));
         assert_eq!(v["args"]["activity"]["details"], "x ");
         assert_eq!(v["args"]["activity"]["buttons"][0]["label"], "FunPay Tools");

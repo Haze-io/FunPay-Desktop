@@ -41,7 +41,6 @@ fn tone(status: &str) -> i32 {
     }
 }
 
-
 fn files_label(n: usize) -> String {
     match n {
         0 => String::new(),
@@ -113,7 +112,9 @@ impl Ui {
     }
 
     pub fn sup_more(&mut self) {
-        let Some(page) = self.ext.sup.next else { return };
+        let Some(page) = self.ext.sup.next else {
+            return;
+        };
         if self.st(|s| s.get_sup_more_busy()).unwrap_or(true) {
             return;
         }
@@ -158,13 +159,26 @@ impl Ui {
     pub fn sup_ticket(&mut self, id: String) {
         self.ext.sup.gen += 1;
         let gen = self.ext.sup.gen;
-        let same = self.ext.sup.cur.as_ref().map(|d| d.id == id).unwrap_or(false);
+        let same = self
+            .ext
+            .sup
+            .cur
+            .as_ref()
+            .map(|d| d.id == id)
+            .unwrap_or(false);
         if !same {
             self.ext.sup.cur = None;
             self.ext.sup.files.clear();
             self.ext.sup.file_names.clear();
         }
-        let t = self.ext.sup.list.iter().find(|t| t.id == id).cloned().unwrap_or_default();
+        let t = self
+            .ext
+            .sup
+            .list
+            .iter()
+            .find(|t| t.id == id)
+            .cloned()
+            .unwrap_or_default();
         self.st(|s| {
             s.set_sup_view(1);
             s.set_sup_id(id.clone().into());
@@ -202,16 +216,27 @@ impl Ui {
     }
 
     fn sup_render_ticket(&mut self) {
-        let Some(d) = self.ext.sup.cur.clone() else { return };
+        let Some(d) = self.ext.sup.cur.clone() else {
+            return;
+        };
         let mut info: Vec<KV> = Vec::new();
         if !d.created.is_empty() {
-            info.push(KV { k: "Создана".into(), v: d.created.clone().into() });
+            info.push(KV {
+                k: "Создана".into(),
+                v: d.created.clone().into(),
+            });
         }
         if !d.responsible.is_empty() {
-            info.push(KV { k: "Ответственный".into(), v: d.responsible.clone().into() });
+            info.push(KV {
+                k: "Ответственный".into(),
+                v: d.responsible.clone().into(),
+            });
         }
         for (k, v) in &d.fields {
-            info.push(KV { k: k.clone().into(), v: v.clone().into() });
+            info.push(KV {
+                k: k.clone().into(),
+                v: v.clone().into(),
+            });
         }
         let mut msgs = Vec::new();
         let mut prev = String::new();
@@ -229,13 +254,27 @@ impl Ui {
             let who = format!("{}{}", c.mine, c.author);
             let first = who != prev;
             prev = who;
-            let files: Vec<SupFile> = c.files.iter().map(|f| SupFile { name: f.name.clone().into(), url: f.url.clone().into(), image: f.image }).collect();
+            let files: Vec<SupFile> = c
+                .files
+                .iter()
+                .map(|f| SupFile {
+                    name: f.name.clone().into(),
+                    url: f.url.clone().into(),
+                    image: f.image,
+                })
+                .collect();
             msgs.push(SupMsg {
                 author: c.author.clone().into(),
                 text: c.text.clone().into(),
                 time: c.time.clone().into(),
                 mine: c.mine,
-                letter: c.author.chars().next().map(|x| x.to_uppercase().to_string()).unwrap_or_else(|| "П".into()).into(),
+                letter: c
+                    .author
+                    .chars()
+                    .next()
+                    .map(|x| x.to_uppercase().to_string())
+                    .unwrap_or_else(|| "П".into())
+                    .into(),
                 avatar: av,
                 has_avatar: has,
                 files: model(files),
@@ -255,7 +294,11 @@ impl Ui {
     }
 
     pub fn sup_image_ready(&mut self, key: &str) {
-        if self.ext.sup.av_keys.contains(key) && self.st(|s| s.get_pane() == PANE && s.get_sup_view() == 1).unwrap_or(false) {
+        if self.ext.sup.av_keys.contains(key)
+            && self
+                .st(|s| s.get_pane() == PANE && s.get_sup_view() == 1)
+                .unwrap_or(false)
+        {
             self.sup_render_ticket();
         }
     }
@@ -277,7 +320,9 @@ impl Ui {
     }
 
     pub fn sup_reply(&mut self, msg: String) {
-        let Some(id) = self.ext.sup.cur.as_ref().map(|d| d.id.clone()) else { return };
+        let Some(id) = self.ext.sup.cur.as_ref().map(|d| d.id.clone()) else {
+            return;
+        };
         if msg.trim().is_empty() || self.ext.sup.uploading {
             return;
         }
@@ -309,9 +354,24 @@ impl Ui {
         if self.ext.sup.uploading {
             return;
         }
-        let Some(path) = rfd::FileDialog::new().set_title("Файл для поддержки").pick_file() else { return };
-        let ticket = self.ext.sup.cur.as_ref().map(|d| d.id.clone()).unwrap_or_default();
-        let ticket = if self.st(|s| s.get_sup_view()).unwrap_or(0) == 2 { String::new() } else { ticket };
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Файл для поддержки")
+            .pick_file()
+        else {
+            return;
+        };
+        let ticket = self
+            .ext
+            .sup
+            .cur
+            .as_ref()
+            .map(|d| d.id.clone())
+            .unwrap_or_default();
+        let ticket = if self.st(|s| s.get_sup_view()).unwrap_or(0) == 2 {
+            String::new()
+        } else {
+            ticket
+        };
         self.ext.sup.uploading = true;
         self.st(|s| {
             s.set_sup_busy(true);
@@ -331,7 +391,11 @@ impl Ui {
             }
             Err(e) => self.sup_err(&e),
         }
-        let label = if self.ext.sup.file_names.len() == 1 { self.ext.sup.file_names[0].clone() } else { files_label(self.ext.sup.file_names.len()) };
+        let label = if self.ext.sup.file_names.len() == 1 {
+            self.ext.sup.file_names[0].clone()
+        } else {
+            files_label(self.ext.sup.file_names.len())
+        };
         self.st(|s| s.set_sup_files(label.into()));
     }
 
@@ -342,7 +406,9 @@ impl Ui {
     }
 
     pub fn sup_close_ticket(&mut self) {
-        let Some(id) = self.ext.sup.cur.as_ref().map(|d| d.id.clone()) else { return };
+        let Some(id) = self.ext.sup.cur.as_ref().map(|d| d.id.clone()) else {
+            return;
+        };
         self.st(|s| s.set_sup_busy(true));
         self.sup_send(SupOp::Close { id });
     }
@@ -359,8 +425,20 @@ impl Ui {
     }
 
     pub fn sup_web(&mut self) {
-        let id = self.st(|s| if s.get_sup_view() == 1 { s.get_sup_id().to_string() } else { String::new() }).unwrap_or_default();
-        let ret = if id.is_empty() { "%2Ftickets".to_string() } else { format!("%2Ftickets%2F{id}") };
+        let id = self
+            .st(|s| {
+                if s.get_sup_view() == 1 {
+                    s.get_sup_id().to_string()
+                } else {
+                    String::new()
+                }
+            })
+            .unwrap_or_default();
+        let ret = if id.is_empty() {
+            "%2Ftickets".to_string()
+        } else {
+            format!("%2Ftickets%2F{id}")
+        };
         self.open_url(format!("https://funpay.com/support/sso?return_to={ret}"));
     }
 
@@ -403,12 +481,20 @@ impl Ui {
     }
 
     fn sup_render_cats(&mut self) {
-        let names: Vec<SharedString> = self.ext.sup.cats.iter().map(|c| c.1.clone().into()).collect();
+        let names: Vec<SharedString> = self
+            .ext
+            .sup
+            .cats
+            .iter()
+            .map(|c| c.1.clone().into())
+            .collect();
         self.st(|s| s.set_sup_cats(model(names)));
     }
 
     pub fn sup_cat_pick(&mut self, i: i32) {
-        let Some((id, _)) = self.ext.sup.cats.get(i.max(0) as usize).cloned() else { return };
+        let Some((id, _)) = self.ext.sup.cats.get(i.max(0) as usize).cloned() else {
+            return;
+        };
         self.ext.sup.cat = id.clone();
         self.ext.sup.fields.clear();
         self.ext.sup.values.clear();
@@ -430,10 +516,16 @@ impl Ui {
         match r {
             Ok(v) => {
                 // сообщение пишется отдельным полем внизу формы
-                self.ext.sup.fields = v.into_iter().filter(|f| !f.name.starts_with("ticket[comment]")).collect();
+                self.ext.sup.fields = v
+                    .into_iter()
+                    .filter(|f| !f.name.starts_with("ticket[comment]"))
+                    .collect();
                 for f in &self.ext.sup.fields {
                     if !f.default.is_empty() {
-                        self.ext.sup.values.insert(f.name.clone(), f.default.clone());
+                        self.ext
+                            .sup
+                            .values
+                            .insert(f.name.clone(), f.default.clone());
                     }
                 }
                 self.sup_render_fields();
@@ -446,7 +538,9 @@ impl Ui {
         let mut cur = f;
         // условие может зависеть от поля, которое само спрятано
         for _ in 0..8 {
-            let Some((name, val)) = &cur.cond else { return true };
+            let Some((name, val)) = &cur.cond else {
+                return true;
+            };
             if self.ext.sup.values.get(name) != Some(val) {
                 return false;
             }
@@ -460,18 +554,35 @@ impl Ui {
 
     fn sup_render_fields(&mut self) {
         let rows: Vec<SupField> = self
-            .ext.sup
+            .ext
+            .sup
             .fields
             .iter()
             .map(|f| {
-                let value = self.ext.sup.values.get(&f.name).cloned().unwrap_or_default();
-                let sel = f.options.iter().position(|o| o.0 == value).map(|x| x as i32).unwrap_or(-1);
+                let value = self
+                    .ext
+                    .sup
+                    .values
+                    .get(&f.name)
+                    .cloned()
+                    .unwrap_or_default();
+                let sel = f
+                    .options
+                    .iter()
+                    .position(|o| o.0 == value)
+                    .map(|x| x as i32)
+                    .unwrap_or(-1);
                 SupField {
                     name: f.name.clone().into(),
                     kind: f.kind.clone().into(),
                     label: f.label.clone().into(),
                     required: f.required,
-                    options: model(f.options.iter().map(|o| SharedString::from(o.1.clone())).collect()),
+                    options: model(
+                        f.options
+                            .iter()
+                            .map(|o| SharedString::from(o.1.clone()))
+                            .collect(),
+                    ),
                     sel,
                     value: value.into(),
                     visible: self.sup_visible(f),
@@ -486,8 +597,12 @@ impl Ui {
     }
 
     pub fn sup_pick(&mut self, name: String, i: i32) {
-        let Some(f) = self.ext.sup.fields.iter().find(|f| f.name == name) else { return };
-        let Some((v, _)) = f.options.get(i.max(0) as usize).cloned() else { return };
+        let Some(f) = self.ext.sup.fields.iter().find(|f| f.name == name) else {
+            return;
+        };
+        let Some((v, _)) = f.options.get(i.max(0) as usize).cloned() else {
+            return;
+        };
         self.ext.sup.values.insert(name, v);
         // выбор может открыть или скрыть другие поля
         self.sup_render_fields();
@@ -503,7 +618,13 @@ impl Ui {
             if f.kind == "note" || !self.sup_visible(f) {
                 continue;
             }
-            let v = self.ext.sup.values.get(&f.name).cloned().unwrap_or_default();
+            let v = self
+                .ext
+                .sup
+                .values
+                .get(&f.name)
+                .cloned()
+                .unwrap_or_default();
             if f.required && v.trim().is_empty() {
                 missing.push(f.label.clone());
             }
@@ -523,7 +644,12 @@ impl Ui {
             s.set_sup_busy(true);
             s.set_sup_error("".into());
         });
-        self.sup_send(SupOp::Create { cat, values, msg, files });
+        self.sup_send(SupOp::Create {
+            cat,
+            values,
+            msg,
+            files,
+        });
     }
 
     pub fn sup_created(&mut self, r: Result<String, String>) {

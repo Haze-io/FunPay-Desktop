@@ -10,7 +10,8 @@ static LINK: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)(https?://|www\.|ftp://
 static FUNPAY: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)funpay\.com").unwrap());
 static WIN_PATH: Lazy<Regex> = Lazy::new(|| Regex::new(r"[A-Za-z]:\\").unwrap());
 static UNIX_PATH: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)^/[a-z]").unwrap());
-static ZERO_WIDTH: Lazy<Regex> = Lazy::new(|| Regex::new("[\u{200B}\u{200C}\u{200D}\u{FEFF}]").unwrap());
+static ZERO_WIDTH: Lazy<Regex> =
+    Lazy::new(|| Regex::new("[\u{200B}\u{200C}\u{200D}\u{FEFF}]").unwrap());
 static SIG_RE: Lazy<Regex> = Lazy::new(|| Regex::new(&format!(" ?{}", SIGNATURE)).unwrap());
 const BLOCKED_FIRST: [char; 12] = ['/', '.', '!', '+', '№', '\\', '"', ':', '(', ')', '?', '#'];
 

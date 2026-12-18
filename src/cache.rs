@@ -1,5 +1,5 @@
 //! Кэш чатов на диске: при запуске список и переписка видны сразу, а свежие данные подгружаются следом.
-//! Лежит в %APPDATA%\FunPayTools\chatcache\<id аккаунта>\ (только на этом ПК).
+//! Лежит в каталоге конфигурации пользователя/FunPayTools/chatcache/<id аккаунта>/ (только на этом ПК).
 
 use crate::parse::{ChatItem, Message};
 use std::path::PathBuf;
@@ -17,7 +17,15 @@ fn dir(uid: &str) -> Option<PathBuf> {
 }
 
 fn safe(id: &str) -> String {
-    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect()
+    id.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
 }
 
 fn write_atomic(p: PathBuf, data: String) {
@@ -31,7 +39,10 @@ fn write_atomic(p: PathBuf, data: String) {
 
 pub fn load_chats(uid: &str) -> Vec<ChatItem> {
     let Some(d) = dir(uid) else { return vec![] };
-    std::fs::read_to_string(d.join("chats.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    std::fs::read_to_string(d.join("chats.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 pub fn save_chats(uid: &str, chats: &[ChatItem]) {

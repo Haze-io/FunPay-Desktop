@@ -52,7 +52,11 @@ fn client(timeout: u64) -> reqwest::blocking::Client {
 }
 
 pub fn check() -> Result<Check, String> {
-    let r = client(20).get(API).header("Accept", "application/vnd.github+json").send().map_err(|_| "Нет связи с GitHub".to_string())?;
+    let r = client(20)
+        .get(API)
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .map_err(|_| "Нет связи с GitHub".to_string())?;
     let code = r.status().as_u16();
     if code == 404 {
         return Ok(Check::NoRepo);
@@ -60,28 +64,64 @@ pub fn check() -> Result<Check, String> {
     if !r.status().is_success() {
         return Err(format!("GitHub ответил {code}"));
     }
-    let v: serde_json::Value = r.json().map_err(|_| "Непонятный ответ GitHub".to_string())?;
+    let v: serde_json::Value = r
+        .json()
+        .map_err(|_| "Непонятный ответ GitHub".to_string())?;
     let tag = v.get("tag_name").and_then(|x| x.as_str()).unwrap_or("");
-    let Some(ver) = parse_ver(tag) else { return Ok(Check::UpToDate) };
+    let Some(ver) = parse_ver(tag) else {
+        return Ok(Check::UpToDate);
+    };
     if ver <= current() || v.get("draft").and_then(|x| x.as_bool()).unwrap_or(false) {
         return Ok(Check::UpToDate);
     }
-    let assets = v.get("assets").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+    let assets = v
+        .get("assets")
+        .and_then(|x| x.as_array())
+        .cloned()
+        .unwrap_or_default();
     let pick = |pred: &dyn Fn(&str) -> bool| {
-        assets.iter().find(|a| a.get("name").and_then(|n| n.as_str()).map(|n| pred(&n.to_lowercase())).unwrap_or(false)).cloned()
+        assets
+            .iter()
+            .find(|a| {
+                a.get("name")
+                    .and_then(|n| n.as_str())
+                    .map(|n| pred(&n.to_lowercase()))
+                    .unwrap_or(false)
+            })
+            .cloned()
     };
     let asset = pick(&|n| n.ends_with(".exe") && !n.contains("setup") && !n.contains("installer"))
         .or_else(|| pick(&|n| n.ends_with(".zip") && n.contains("win") && !n.contains("src")))
         .or_else(|| pick(&|n| n.ends_with(".zip") && !n.contains("src") && !n.contains("source")));
-    let Some(a) = asset else { return Ok(Check::UpToDate) };
-    let sha256 = a.get("digest").and_then(|d| d.as_str()).and_then(|d| d.strip_prefix("sha256:")).map(|s| s.to_lowercase());
+    let Some(a) = asset else {
+        return Ok(Check::UpToDate);
+    };
+    let sha256 = a
+        .get("digest")
+        .and_then(|d| d.as_str())
+        .and_then(|d| d.strip_prefix("sha256:"))
+        .map(|s| s.to_lowercase());
     Ok(Check::New(Release {
         version: ver.to_string(),
-        url: a.get("browser_download_url").and_then(|x| x.as_str()).unwrap_or("").to_string(),
-        name: a.get("name").and_then(|x| x.as_str()).unwrap_or("").to_string(),
+        url: a
+            .get("browser_download_url")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
+        name: a
+            .get("name")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_string(),
         size: a.get("size").and_then(|x| x.as_u64()).unwrap_or(0),
         sha256,
-        notes: v.get("body").and_then(|x| x.as_str()).unwrap_or("").chars().take(600).collect(),
+        notes: v
+            .get("body")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .chars()
+            .take(600)
+            .collect(),
     }))
 }
 
@@ -97,10 +137,17 @@ fn is_exe(b: &[u8]) -> bool {
 
 /// Скачать и проверить. Возвращает путь к новому exe.
 pub fn download(rel: &Release, progress: impl Fn(u32)) -> Result<PathBuf, String> {
-    if !rel.url.starts_with("https://github.com/") && !rel.url.starts_with("https://objects.githubusercontent.com/") {
+    if !rel.url.starts_with("https://github.com/")
+        && !rel
+            .url
+            .starts_with("https://objects.githubusercontent.com/")
+    {
         return Err("Странная ссылка на файл обновления".into());
     }
-    let mut r = client(600).get(&rel.url).send().map_err(|_| "Не удалось скачать обновление".to_string())?;
+    let mut r = client(600)
+        .get(&rel.url)
+        .send()
+        .map_err(|_| "Не удалось скачать обновление".to_string())?;
     if !r.status().is_success() {
         return Err(format!("Скачивание: {}", r.status().as_u16()));
     }
@@ -109,7 +156,9 @@ pub fn download(rel: &Release, progress: impl Fn(u32)) -> Result<PathBuf, String
     let mut buf = [0u8; 64 * 1024];
     let mut last = 0;
     loop {
-        let n = r.read(&mut buf).map_err(|_| "Обрыв при скачивании".to_string())?;
+        let n = r
+            .read(&mut buf)
+            .map_err(|_| "Обрыв при скачивании".to_string())?;
         if n == 0 {
             break;
         }
@@ -126,7 +175,11 @@ pub fn download(rel: &Release, progress: impl Fn(u32)) -> Result<PathBuf, String
             return Err("Файл обновления повреждён (не совпала контрольная сумма)".into());
         }
     }
-    let exe = if rel.name.to_lowercase().ends_with(".zip") { exe_from_zip(&data)? } else { data };
+    let exe = if rel.name.to_lowercase().ends_with(".zip") {
+        exe_from_zip(&data)?
+    } else {
+        data
+    };
     if !is_exe(&exe) {
         return Err("В релизе нет подходящего FunPayTools.exe".into());
     }
@@ -136,7 +189,8 @@ pub fn download(rel: &Release, progress: impl Fn(u32)) -> Result<PathBuf, String
 }
 
 fn exe_from_zip(data: &[u8]) -> Result<Vec<u8>, String> {
-    let mut z = zip::ZipArchive::new(std::io::Cursor::new(data)).map_err(|_| "Архив обновления не открылся".to_string())?;
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(data))
+        .map_err(|_| "Архив обновления не открылся".to_string())?;
     let mut best: Option<usize> = None;
     for i in 0..z.len() {
         let Ok(f) = z.by_index(i) else { continue };
@@ -152,7 +206,8 @@ fn exe_from_zip(data: &[u8]) -> Result<Vec<u8>, String> {
     let i = best.ok_or_else(|| "В архиве нет exe".to_string())?;
     let mut f = z.by_index(i).map_err(|_| "Архив повреждён".to_string())?;
     let mut out = Vec::new();
-    f.read_to_end(&mut out).map_err(|_| "Архив повреждён".to_string())?;
+    f.read_to_end(&mut out)
+        .map_err(|_| "Архив повреждён".to_string())?;
     Ok(out)
 }
 

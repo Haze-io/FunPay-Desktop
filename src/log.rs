@@ -1,4 +1,4 @@
-//! Журнал ошибок в %APPDATA%\FunPayTools\log.txt.
+//! Журнал ошибок в каталоге конфигурации пользователя/FunPayTools/log.txt.
 //! Пишем только служебные события (ответы FunPay на отправку, загрузку и т.п.).
 //! Ключи, куки и токены сюда не попадают: перед записью они вырезаются.
 
@@ -23,10 +23,17 @@ fn scrub(s: &str) -> String {
 
 pub fn write(line: &str) {
     let p = path();
-    if std::fs::metadata(&p).map(|m| m.len() > MAX).unwrap_or(false) {
+    if std::fs::metadata(&p)
+        .map(|m| m.len() > MAX)
+        .unwrap_or(false)
+    {
         let _ = std::fs::rename(&p, p.with_extension("old.txt"));
     }
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&p) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&p)
+    {
         let t = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
         let _ = writeln!(f, "{t} {}", scrub(line));
     }
@@ -36,7 +43,15 @@ pub fn write(line: &str) {
 mod tests {
     #[test]
     fn scrub_hides_secrets() {
-        let s = super::scrub("golden_key=abc123def; PHPSESSID=zzz csrf_token: \"qq11\" Authorization: Bearer tok.en");
-        assert!(!s.contains("abc123def") && !s.contains("zzz") && !s.contains("qq11") && !s.contains("tok.en"), "{s}");
+        let s = super::scrub(
+            "golden_key=abc123def; PHPSESSID=zzz csrf_token: \"qq11\" Authorization: Bearer tok.en",
+        );
+        assert!(
+            !s.contains("abc123def")
+                && !s.contains("zzz")
+                && !s.contains("qq11")
+                && !s.contains("tok.en"),
+            "{s}"
+        );
     }
 }

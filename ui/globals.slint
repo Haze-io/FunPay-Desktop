@@ -10,6 +10,7 @@ export global St {
     in-out property <bool> login-busy;
     in-out property <string> login-error;
     in-out property <bool> webview-ok: true;   // установлен ли WebView2 (для входа через браузер)
+    in-out property <bool> linux-platform;
     in-out property <int> login-page;          // 0 главная, 1 ключ
     // я
     in-out property <string> me-name;
@@ -376,6 +377,7 @@ export global St {
     in-out property <bool> pop-focus;
     // обновления
     in-out property <bool> auto-update: true;
+    in-out property <bool> upd-supported: true;
     in-out property <string> upd-status;
     in-out property <string> upd-version;       // найденная новая версия
     in-out property <bool> upd-busy;

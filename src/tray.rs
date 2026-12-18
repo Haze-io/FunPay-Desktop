@@ -1,4 +1,4 @@
-//! Работа в фоне: значок в трее, автозапуск с Windows, один экземпляр программы.
+//! Работа в фоне: значок в трее, автозапуск, один экземпляр программы.
 
 /// Что попросили в трее.
 pub enum Action {
@@ -6,12 +6,14 @@ pub enum Action {
     Quit,
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, all(target_os = "linux", feature = "linux-tray")))]
 mod imp {
     use super::Action;
     use std::cell::RefCell;
     use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
-    use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
+    use tray_icon::{
+        Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
+    };
 
     struct Tray {
         _icon: TrayIcon,
@@ -26,10 +28,16 @@ mod imp {
     static LOGO: &[u8] = include_bytes!("../ui/icons/logo64.png");
 
     pub fn init() {
-        let Ok(img) = image::load_from_memory(LOGO) else { return };
-        let img = img.resize(32, 32, image::imageops::FilterType::Lanczos3).to_rgba8();
+        let Ok(img) = image::load_from_memory(LOGO) else {
+            return;
+        };
+        let img = img
+            .resize(32, 32, image::imageops::FilterType::Lanczos3)
+            .to_rgba8();
         let (w, h) = (img.width(), img.height());
-        let Ok(icon) = Icon::from_rgba(img.into_raw(), w, h) else { return };
+        let Ok(icon) = Icon::from_rgba(img.into_raw(), w, h) else {
+            return;
+        };
         let menu = Menu::new();
         let open = MenuItem::new("Открыть FunPay Tools", true, None);
         let quit = MenuItem::new("Выход", true, None);
@@ -41,7 +49,13 @@ mod imp {
             .with_menu_on_left_click(false)
             .build();
         match built {
-            Ok(t) => T.with(|c| *c.borrow_mut() = Some(Tray { _icon: t, open: open.id().clone(), quit: quit.id().clone() })),
+            Ok(t) => T.with(|c| {
+                *c.borrow_mut() = Some(Tray {
+                    _icon: t,
+                    open: open.id().clone(),
+                    quit: quit.id().clone(),
+                })
+            }),
             Err(e) => crate::log::write(&format!("трей: {e}")),
         }
     }
@@ -51,7 +65,11 @@ mod imp {
     }
 
     pub fn poll() -> Option<Action> {
-        let ids = T.with(|c| c.borrow().as_ref().map(|t| (t.open.clone(), t.quit.clone())))?;
+        let ids = T.with(|c| {
+            c.borrow()
+                .as_ref()
+                .map(|t| (t.open.clone(), t.quit.clone()))
+        })?;
         if let Ok(ev) = MenuEvent::receiver().try_recv() {
             if ev.id == ids.1 {
                 return Some(Action::Quit);
@@ -62,8 +80,15 @@ mod imp {
         }
         while let Ok(ev) = TrayIconEvent::receiver().try_recv() {
             match ev {
-                TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => return Some(Action::Show),
-                TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } => return Some(Action::Show),
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } => return Some(Action::Show),
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                } => return Some(Action::Show),
                 _ => {}
             }
         }
@@ -74,25 +99,39 @@ mod imp {
         T.with(|c| *c.borrow_mut() = None);
     }
 
-    /// Автозапуск через HKCU\...\Run. В автозапуск пишем не тот exe, который запустили,
+    /// Автозапуск Windows через HKCU\...\Run. В автозапуск пишем не тот exe, который запустили,
     /// а постоянную копию в папке программы (%APPDATA%\FunPayTools\app): ярлык и сам файл
     /// можно двигать куда угодно, автозапуск от этого не ломается.
+    #[cfg(windows)]
     pub fn set_autostart(on: bool) {
         use winreg::enums::*;
         use winreg::RegKey;
-        let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER).create_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run") else { return };
+        let Ok((key, _)) = RegKey::predef(HKEY_CURRENT_USER)
+            .create_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run")
+        else {
+            return;
+        };
         if on {
             let target = super::stable_copy().or_else(|| std::env::current_exe().ok());
             if let Some(exe) = target {
-                let _ = key.set_value("FunPayTools", &format!("\"{}\" --background", exe.display()));
+                let _ = key.set_value(
+                    "FunPayTools",
+                    &format!("\"{}\" --background", exe.display()),
+                );
             }
         } else {
             let _ = key.delete_value("FunPayTools");
         }
     }
+
+    /// Автозапуск Linux через XDG Autostart.
+    #[cfg(target_os = "linux")]
+    pub fn set_autostart(on: bool) {
+        super::linux_autostart(on);
+    }
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, all(target_os = "linux", feature = "linux-tray"))))]
 mod imp {
     use super::Action;
     pub fn init() {}
@@ -103,10 +142,56 @@ mod imp {
         None
     }
     pub fn remove() {}
+    #[cfg(target_os = "linux")]
+    pub fn set_autostart(on: bool) {
+        super::linux_autostart(on);
+    }
+    #[cfg(not(target_os = "linux"))]
     pub fn set_autostart(_on: bool) {}
 }
 
 pub use imp::*;
+
+#[cfg(target_os = "linux")]
+fn linux_autostart(on: bool) {
+    let Some(base) = directories::BaseDirs::new() else {
+        return;
+    };
+    let dir = base.config_dir().join("autostart");
+    let path = dir.join("funpay-tools.desktop");
+    if !on {
+        let _ = std::fs::remove_file(path);
+        return;
+    }
+
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let command = desktop_exec_path(&exe);
+    let background = if cfg!(feature = "linux-tray") {
+        " --background"
+    } else {
+        ""
+    };
+    let content = format!(
+        "[Desktop Entry]\nType=Application\nName=FunPay Tools\nComment=FunPay chat desktop client\nExec={command}{background}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+    );
+    if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, content)) {
+        crate::log::write(&format!("не удалось настроить автозапуск: {e}"));
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn desktop_exec_path(path: &std::path::Path) -> String {
+    let raw = path.to_string_lossy();
+    let escaped = raw
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('$', "\\$")
+        .replace('`', "\\`")
+        .replace('%', "%%");
+    format!("\"{escaped}\"")
+}
 
 // ------------------------------------------------------------ постоянная копия для автозапуска
 
@@ -114,10 +199,12 @@ fn stable_dir() -> std::path::PathBuf {
     crate::config::dir().join("app")
 }
 
+#[cfg(windows)]
 pub fn stable_path() -> std::path::PathBuf {
     stable_dir().join("FunPayTools.exe")
 }
 
+#[cfg(windows)]
 fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
         (Ok(x), Ok(y)) => x == y,
@@ -126,6 +213,7 @@ fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
 }
 
 /// Отметка сборки: версия и размер файла. По ней видно, что в папке программы лежит другая сборка.
+#[cfg(windows)]
 fn build_mark(path: &std::path::Path) -> String {
     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
     format!("{} {size}", env!("CARGO_PKG_VERSION"))
@@ -133,6 +221,7 @@ fn build_mark(path: &std::path::Path) -> String {
 
 /// Держит в папке программы копию того exe, который сейчас запущен, для автозапуска.
 /// Запущенный файл всегда главный: какую сборку человек открыл, та и попадёт в автозапуск.
+#[cfg(windows)]
 pub fn stable_copy() -> Option<std::path::PathBuf> {
     let cur = std::env::current_exe().ok()?;
     let dst = stable_path();
@@ -172,7 +261,10 @@ const PORT: u16 = 48217;
 /// Если программа уже запущена, просим её показать окно и возвращаем true.
 pub fn signal_running() -> bool {
     use std::io::Write;
-    match std::net::TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], PORT)), std::time::Duration::from_millis(300)) {
+    match std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], PORT)),
+        std::time::Duration::from_millis(300),
+    ) {
         Ok(mut s) => {
             let _ = s.write_all(b"show");
             true
@@ -183,7 +275,9 @@ pub fn signal_running() -> bool {
 
 /// Слушаем второй запуск: он присылает «show», показываем окно.
 pub fn listen(on_show: impl Fn() + Send + 'static) {
-    let Ok(l) = std::net::TcpListener::bind(("127.0.0.1", PORT)) else { return };
+    let Ok(l) = std::net::TcpListener::bind(("127.0.0.1", PORT)) else {
+        return;
+    };
     std::thread::spawn(move || {
         use std::io::Read;
         for mut c in l.incoming().flatten() {

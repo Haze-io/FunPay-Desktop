@@ -226,7 +226,13 @@ impl Ui {
     }
 
     pub fn tour_finish(&mut self) {
-        let in_chat_demo = self.st(|s| s.get_tour_draft() == DEMO_RESULT || s.get_tour_draft() == "привет" || s.get_tour_draft() == "прив").unwrap_or(false);
+        let in_chat_demo = self
+            .st(|s| {
+                s.get_tour_draft() == DEMO_RESULT
+                    || s.get_tour_draft() == "привет"
+                    || s.get_tour_draft() == "прив"
+            })
+            .unwrap_or(false);
         self.st(|s| {
             s.set_tour("".into());
             s.set_tour_target("".into());

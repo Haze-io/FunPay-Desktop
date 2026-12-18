@@ -28,7 +28,8 @@ static S_CHAT: Lazy<Selector> = Lazy::new(|| sel("div.chat[data-name]"));
 static S_HEADER_LINK: Lazy<Selector> = Lazy::new(|| sel(".chat-header .media-user-name a"));
 static S_HEADER_STATUS: Lazy<Selector> = Lazy::new(|| sel(".chat-header .media-user-status"));
 static S_HEADER_AV: Lazy<Selector> = Lazy::new(|| sel(".chat-header .avatar-photo"));
-static S_CPU: Lazy<Selector> = Lazy::new(|| sel(".param-item.chat-panel[data-type='c-p-u'] a, .chat-panel-mobile a"));
+static S_CPU: Lazy<Selector> =
+    Lazy::new(|| sel(".param-item.chat-panel[data-type='c-p-u'] a, .chat-panel-mobile a"));
 static S_BODY: Lazy<Selector> = Lazy::new(|| sel("body"));
 static S_USER_NAME: Lazy<Selector> = Lazy::new(|| sel(".user-link-name"));
 static S_USER_PHOTO: Lazy<Selector> = Lazy::new(|| sel(".user-link-photo"));
@@ -36,7 +37,8 @@ static S_BALANCE: Lazy<Selector> = Lazy::new(|| sel(".badge-balance"));
 static S_BLOCKED: Lazy<Selector> = Lazy::new(|| sel(".account-blocked-box p"));
 static S_PROFILE_PHOTO: Lazy<Selector> = Lazy::new(|| sel(".profile-photo, .avatar-photo"));
 
-static RE_URL: Lazy<Regex> = Lazy::new(|| Regex::new(r#"url\(\s*['"]?([^'")]+)['"]?\s*\)"#).unwrap());
+static RE_URL: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r#"url\(\s*['"]?([^'")]+)['"]?\s*\)"#).unwrap());
 static RE_USER_ID: Lazy<Regex> = Lazy::new(|| Regex::new(r"/users/(\d+)").unwrap());
 static RE_BR: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)<br\s*/?>").unwrap());
 static RE_TAG: Lazy<Regex> = Lazy::new(|| Regex::new(r"<[^>]+>").unwrap());
@@ -107,7 +109,11 @@ pub fn bookmark_names(html: &str) -> Vec<(String, String)> {
             let v = a.value();
             let id = v.attr("data-id")?.to_string();
             let name = v.attr("data-name")?.to_string();
-            if id.is_empty() || name.is_empty() { None } else { Some((id, name)) }
+            if id.is_empty() || name.is_empty() {
+                None
+            } else {
+                Some((id, name))
+            }
         })
         .collect()
 }
@@ -124,11 +130,30 @@ pub fn parse_bookmarks(html: &str) -> Vec<ChatItem> {
         let name = a.select(&S_UNAME).next().map(text_of).unwrap_or_default();
         let preview = a.select(&S_CMSG).next().map(text_of).unwrap_or_default();
         let time = a.select(&S_CTIME).next().map(text_of).unwrap_or_default();
-        let avatar = a.select(&S_AVATAR).next().and_then(avatar_of).unwrap_or_default();
-        let node_msg = v.attr("data-node-msg").and_then(|s| s.parse().ok()).unwrap_or(0);
-        let user_msg = v.attr("data-user-msg").and_then(|s| s.parse().ok()).unwrap_or(0);
+        let avatar = a
+            .select(&S_AVATAR)
+            .next()
+            .and_then(avatar_of)
+            .unwrap_or_default();
+        let node_msg = v
+            .attr("data-node-msg")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+        let user_msg = v
+            .attr("data-user-msg")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
         let unread = v.classes().any(|c| c == "unread");
-        out.push(ChatItem { id, name, preview: crate::fpt::strip(&preview), time, unread, avatar, node_msg, user_msg });
+        out.push(ChatItem {
+            id,
+            name,
+            preview: crate::fpt::strip(&preview),
+            time,
+            unread,
+            avatar,
+            node_msg,
+            user_msg,
+        });
     }
     out
 }
@@ -169,7 +194,9 @@ fn msg_text(el: ElementRef) -> String {
     let html = el.inner_html();
     let html = RE_BR.replace_all(&html, "\n");
     let stripped = RE_TAG.replace_all(&html, "");
-    html_unescape(&stripped).trim_matches(|c| c == '\n' || c == '\r' || c == ' ').to_string()
+    html_unescape(&stripped)
+        .trim_matches(|c| c == '\n' || c == '\r' || c == ' ')
+        .to_string()
 }
 
 pub fn html_unescape(s: &str) -> String {
@@ -181,9 +208,20 @@ pub fn html_unescape(s: &str) -> String {
 }
 
 /// Разбирает один .chat-msg-item. `author_hint` — поле author из JSON (id автора).
-pub fn parse_msg_item(item: ElementRef, author_hint: Option<&str>, ctx: &mut AuthorCtx, now: NaiveDateTime) -> Option<Message> {
-    let id: u64 = item.value().attr("id")?.trim_start_matches("message-").parse().ok()?;
-    let has_head = item.value().classes().any(|c| c == "chat-msg-with-head") || item.select(&S_UNAME).next().is_some();
+pub fn parse_msg_item(
+    item: ElementRef,
+    author_hint: Option<&str>,
+    ctx: &mut AuthorCtx,
+    now: NaiveDateTime,
+) -> Option<Message> {
+    let id: u64 = item
+        .value()
+        .attr("id")?
+        .trim_start_matches("message-")
+        .parse()
+        .ok()?;
+    let has_head = item.value().classes().any(|c| c == "chat-msg-with-head")
+        || item.select(&S_UNAME).next().is_some();
 
     if let Some(av) = item.select(&S_MEDIA_LEFT_AV).next().and_then(avatar_of) {
         ctx.avatar = av;
@@ -219,17 +257,32 @@ pub fn parse_msg_item(item: ElementRef, author_hint: Option<&str>, ctx: &mut Aut
         }
     }
     if !ctx.author_id.is_empty() {
-        ctx.names.insert(ctx.author_id.clone(), (ctx.author.clone(), ctx.avatar.clone()));
+        ctx.names.insert(
+            ctx.author_id.clone(),
+            (ctx.author.clone(), ctx.avatar.clone()),
+        );
     }
     if let Some(d) = item.select(&S_DATE).next() {
-        let t = d.value().attr("title").map(|s| s.to_string()).unwrap_or_else(|| text_of(d));
+        let t = d
+            .value()
+            .attr("title")
+            .map(|s| s.to_string())
+            .unwrap_or_else(|| text_of(d));
         ctx.date_raw = t;
     }
-    let raw_text = item.select(&S_TEXT).next().map(msg_text).unwrap_or_default();
+    let raw_text = item
+        .select(&S_TEXT)
+        .next()
+        .map(msg_text)
+        .unwrap_or_default();
     let (image, thumb) = match item.select(&S_IMG_LINK).next() {
         Some(a) => {
             let full = a.value().attr("href").map(abs_url);
-            let th = a.select(&S_IMG).next().and_then(|i| i.value().attr("src")).map(abs_url);
+            let th = a
+                .select(&S_IMG)
+                .next()
+                .and_then(|i| i.value().attr("src"))
+                .map(abs_url);
             (full.clone(), th.or(full))
         }
         None => (None, None),
@@ -237,7 +290,11 @@ pub fn parse_msg_item(item: ElementRef, author_hint: Option<&str>, ctx: &mut Aut
     if raw_text.is_empty() && image.is_none() {
         return None;
     }
-    let badge = item.select(&S_LABEL).next().map(text_of).unwrap_or_default();
+    let badge = item
+        .select(&S_LABEL)
+        .next()
+        .map(text_of)
+        .unwrap_or_default();
     let fpt = crate::fpt::has(&raw_text);
     Some(Message {
         id,
@@ -257,13 +314,21 @@ pub fn parse_msg_item(item: ElementRef, author_hint: Option<&str>, ctx: &mut Aut
 
 pub fn parse_messages_html(html: &str, ctx: &mut AuthorCtx, now: NaiveDateTime) -> Vec<Message> {
     let doc = Html::parse_document(html);
-    doc.select(&S_MSG_ITEM).filter_map(|it| parse_msg_item(it, None, ctx, now)).collect()
+    doc.select(&S_MSG_ITEM)
+        .filter_map(|it| parse_msg_item(it, None, ctx, now))
+        .collect()
 }
 
 /// Массив messages из JSON (chat/history и runner chat_node): [{id, author, html}]
-pub fn parse_messages_json(arr: &serde_json::Value, ctx: &mut AuthorCtx, now: NaiveDateTime) -> Vec<Message> {
+pub fn parse_messages_json(
+    arr: &serde_json::Value,
+    ctx: &mut AuthorCtx,
+    now: NaiveDateTime,
+) -> Vec<Message> {
     let mut out = Vec::new();
-    let Some(list) = arr.as_array() else { return out };
+    let Some(list) = arr.as_array() else {
+        return out;
+    };
     for m in list {
         let html = m.get("html").and_then(|h| h.as_str()).unwrap_or("");
         let author = m.get("author").map(|a| match a {
@@ -315,8 +380,18 @@ static S_A: Lazy<Selector> = Lazy::new(|| sel("a[href]"));
 pub fn parse_chat_panel(html: &str) -> (String, String) {
     let doc = Html::parse_fragment(html);
     doc.select(&S_A)
-        .find(|a| a.value().attr("href").map(|h| h.contains("/lots/") || h.contains("/chips/")).unwrap_or(false))
-        .map(|a| (text_of(a), a.value().attr("href").map(abs_url).unwrap_or_default()))
+        .find(|a| {
+            a.value()
+                .attr("href")
+                .map(|h| h.contains("/lots/") || h.contains("/chips/"))
+                .unwrap_or(false)
+        })
+        .map(|a| {
+            (
+                text_of(a),
+                a.value().attr("href").map(abs_url).unwrap_or_default(),
+            )
+        })
         .unwrap_or_default()
 }
 
@@ -335,8 +410,16 @@ pub fn parse_chat_page(html: &str, ctx: &mut AuthorCtx, now: NaiveDateTime) -> C
             .and_then(|h| RE_USER_ID.captures(h).map(|c| c[1].to_string()))
             .unwrap_or_default();
     }
-    p.peer_status = doc.select(&S_HEADER_STATUS).next().map(text_of).unwrap_or_default();
-    p.peer_avatar = doc.select(&S_HEADER_AV).next().and_then(avatar_of).unwrap_or_default();
+    p.peer_status = doc
+        .select(&S_HEADER_STATUS)
+        .next()
+        .map(text_of)
+        .unwrap_or_default();
+    p.peer_avatar = doc
+        .select(&S_HEADER_AV)
+        .next()
+        .and_then(avatar_of)
+        .unwrap_or_default();
     if let Some(a) = doc.select(&S_CPU).next() {
         p.lot_name = text_of(a);
         p.lot_url = a.value().attr("href").map(abs_url).unwrap_or_default();
@@ -350,9 +433,15 @@ pub fn parse_chat_page(html: &str, ctx: &mut AuthorCtx, now: NaiveDateTime) -> C
         };
     }
     if !p.peer_id.is_empty() {
-        ctx.names.insert(p.peer_id.clone(), (p.peer_name.clone(), p.peer_avatar.clone()));
+        ctx.names.insert(
+            p.peer_id.clone(),
+            (p.peer_name.clone(), p.peer_avatar.clone()),
+        );
     }
-    p.messages = doc.select(&S_MSG_ITEM).filter_map(|it| parse_msg_item(it, None, ctx, now)).collect();
+    p.messages = doc
+        .select(&S_MSG_ITEM)
+        .filter_map(|it| parse_msg_item(it, None, ctx, now))
+        .collect();
     p
 }
 
@@ -374,7 +463,11 @@ pub fn parse_main(html: &str) -> Option<AppData> {
     let raw = body.value().attr("data-app-data")?;
     let json: serde_json::Value = serde_json::from_str(raw).ok()?;
     let mut d = AppData {
-        csrf: json.get("csrf-token").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+        csrf: json
+            .get("csrf-token")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string(),
         user_id: match json.get("userId") {
             Some(serde_json::Value::Number(n)) => n.to_string(),
             Some(serde_json::Value::String(s)) => s.clone(),
@@ -382,13 +475,29 @@ pub fn parse_main(html: &str) -> Option<AppData> {
         },
         ..Default::default()
     };
-    d.username = doc.select(&S_USER_NAME).next().map(text_of).unwrap_or_default();
-    d.avatar = doc.select(&S_USER_PHOTO).next().and_then(avatar_of).unwrap_or_default();
-    d.balance = doc.select(&S_BALANCE).next().map(text_of).unwrap_or_default();
+    d.username = doc
+        .select(&S_USER_NAME)
+        .next()
+        .map(text_of)
+        .unwrap_or_default();
+    d.avatar = doc
+        .select(&S_USER_PHOTO)
+        .next()
+        .and_then(avatar_of)
+        .unwrap_or_default();
+    d.balance = doc
+        .select(&S_BALANCE)
+        .next()
+        .map(text_of)
+        .unwrap_or_default();
     let blocked: Vec<String> = doc.select(&S_BLOCKED).map(text_of).collect();
     if html.contains("account-blocked-box") {
         let r = blocked.join("\n\n");
-        d.blocked = Some(if r.is_empty() { "Аккаунт заблокирован администрацией FunPay.".into() } else { r });
+        d.blocked = Some(if r.is_empty() {
+            "Аккаунт заблокирован администрацией FunPay.".into()
+        } else {
+            r
+        });
     }
     Some(d)
 }
@@ -400,8 +509,12 @@ pub fn parse_profile_avatar(html: &str) -> Option<String> {
 
 // ---------------------------------------------------------------- dates
 
-const MONTHS: [&str; 12] = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
-const MONTHS_EN: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MONTHS: [&str; 12] = [
+    "янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек",
+];
+const MONTHS_EN: [&str; 12] = [
+    "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+];
 static RE_TIME: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\d{1,2}):(\d{2})(?::(\d{2}))?").unwrap());
 static RE_DMY: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\d{1,2})\.(\d{1,2})\.(\d{2,4})").unwrap());
 static RE_DAY: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\d{1,2})\s+\p{L}+").unwrap());
@@ -436,7 +549,10 @@ pub fn parse_fp_date(s: &str, now: NaiveDateTime) -> Option<NaiveDateTime> {
         }
         return NaiveDate::from_ymd_opt(y, m, d).map(|dt| dt.and_time(time));
     }
-    let month = MONTHS.iter().position(|m| s.contains(m)).or_else(|| MONTHS_EN.iter().position(|m| s.contains(m)));
+    let month = MONTHS
+        .iter()
+        .position(|m| s.contains(m))
+        .or_else(|| MONTHS_EN.iter().position(|m| s.contains(m)));
     match month {
         Some(mi) => {
             let day: u32 = RE_DAY.captures(&s).and_then(|c| c[1].parse().ok())?;
@@ -465,7 +581,18 @@ pub fn short_time(ts: Option<NaiveDateTime>, raw: &str) -> String {
 
 pub fn day_label(d: NaiveDate, today: NaiveDate) -> String {
     const MONTHS_GEN: [&str; 12] = [
-        "января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря",
+        "января",
+        "февраля",
+        "марта",
+        "апреля",
+        "мая",
+        "июня",
+        "июля",
+        "августа",
+        "сентября",
+        "октября",
+        "ноября",
+        "декабря",
     ];
     if d == today {
         "сегодня".into()
@@ -474,7 +601,12 @@ pub fn day_label(d: NaiveDate, today: NaiveDate) -> String {
     } else if d.year() == today.year() {
         format!("{} {}", d.day(), MONTHS_GEN[d.month0() as usize])
     } else {
-        format!("{} {} {}", d.day(), MONTHS_GEN[d.month0() as usize], d.year())
+        format!(
+            "{} {} {}",
+            d.day(),
+            MONTHS_GEN[d.month0() as usize],
+            d.year()
+        )
     }
 }
 
@@ -500,17 +632,37 @@ mod tests {
     use super::*;
 
     fn now() -> NaiveDateTime {
-        NaiveDate::from_ymd_opt(2026, 10, 28).unwrap().and_hms_opt(18, 0, 0).unwrap()
+        NaiveDate::from_ymd_opt(2026, 10, 28)
+            .unwrap()
+            .and_hms_opt(18, 0, 0)
+            .unwrap()
     }
 
     #[test]
     fn dates() {
         let n = now();
-        assert_eq!(parse_fp_date("28 октября, 16:24:52", n).unwrap().to_string(), "2026-10-28 16:24:52");
-        assert_eq!(parse_fp_date("вчера, 10:05", n).unwrap().to_string(), "2026-10-27 10:05:00");
-        assert_eq!(parse_fp_date("12.03.2024, 10:00", n).unwrap().to_string(), "2024-03-12 10:00:00");
-        assert_eq!(parse_fp_date("29 декабря, 10:00", n).unwrap().to_string(), "2025-12-29 10:00:00");
-        assert_eq!(parse_fp_date("16:24", n).unwrap().to_string(), "2026-10-28 16:24:00");
+        assert_eq!(
+            parse_fp_date("28 октября, 16:24:52", n)
+                .unwrap()
+                .to_string(),
+            "2026-10-28 16:24:52"
+        );
+        assert_eq!(
+            parse_fp_date("вчера, 10:05", n).unwrap().to_string(),
+            "2026-10-27 10:05:00"
+        );
+        assert_eq!(
+            parse_fp_date("12.03.2024, 10:00", n).unwrap().to_string(),
+            "2024-03-12 10:00:00"
+        );
+        assert_eq!(
+            parse_fp_date("29 декабря, 10:00", n).unwrap().to_string(),
+            "2025-12-29 10:00:00"
+        );
+        assert_eq!(
+            parse_fp_date("16:24", n).unwrap().to_string(),
+            "2026-10-28 16:24:00"
+        );
         assert!(parse_fp_date("", n).is_none());
     }
 
@@ -538,8 +690,14 @@ mod tests {
         assert_eq!(m[0].avatar, "https://funpay.com/img/a.jpg");
         assert_eq!(m[1].author_id, "5");
         assert!(!m[1].has_head);
-        assert_eq!(m[1].image.as_deref(), Some("https://sfunpay.com/s/chat/a/b.jpg"));
-        assert_eq!(m[1].thumb.as_deref(), Some("https://sfunpay.com/s/chat/a/b_t.jpg"));
+        assert_eq!(
+            m[1].image.as_deref(),
+            Some("https://sfunpay.com/s/chat/a/b.jpg")
+        );
+        assert_eq!(
+            m[1].thumb.as_deref(),
+            Some("https://sfunpay.com/s/chat/a/b_t.jpg")
+        );
         assert_eq!(m[2].author, "FunPay");
         assert_eq!(m[2].author_id, "0");
         assert_eq!(m[2].badge, "оповещение");
@@ -566,7 +724,8 @@ mod tests {
         if !p.exists() {
             return;
         }
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
         let mut ctx = AuthorCtx::default();
         let m = parse_messages_json(&v["chat"]["messages"], &mut ctx, now());
         assert!(m.len() > 50);
@@ -651,13 +810,16 @@ pub struct Profile {
 }
 
 static S_H1_SPAN: Lazy<Selector> = Lazy::new(|| sel("h1 > span.mr4, h1 > span"));
-static S_PROFILE_AV: Lazy<Selector> = Lazy::new(|| sel(".profile-header .avatar-photo, .avatar-photo"));
-static S_USER_STATUS: Lazy<Selector> = Lazy::new(|| sel("h1 .media-user-status, .media-user-status"));
+static S_PROFILE_AV: Lazy<Selector> =
+    Lazy::new(|| sel(".profile-header .avatar-photo, .avatar-photo"));
+static S_USER_STATUS: Lazy<Selector> =
+    Lazy::new(|| sel("h1 .media-user-status, .media-user-status"));
 static S_PARAM_ITEM: Lazy<Selector> = Lazy::new(|| sel(".param-item"));
 static S_H5: Lazy<Selector> = Lazy::new(|| sel("h5"));
 static S_NOWRAP: Lazy<Selector> = Lazy::new(|| sel(".text-nowrap"));
 static S_RATING_BIG: Lazy<Selector> = Lazy::new(|| sel(".rating-value .big"));
-static S_RATING_COUNT: Lazy<Selector> = Lazy::new(|| sel(".rating-full-count a, .rating-full-count"));
+static S_RATING_COUNT: Lazy<Selector> =
+    Lazy::new(|| sel(".rating-full-count a, .rating-full-count"));
 static S_OFFER: Lazy<Selector> = Lazy::new(|| sel(".offer"));
 static S_OFFER_TITLE: Lazy<Selector> = Lazy::new(|| sel(".offer-list-title a"));
 static S_TC_ITEM: Lazy<Selector> = Lazy::new(|| sel("a.tc-item"));
@@ -669,7 +831,8 @@ static S_REVIEW_RATING: Lazy<Selector> = Lazy::new(|| sel(".review-item-rating .
 static S_REVIEW_TEXT: Lazy<Selector> = Lazy::new(|| sel(".review-item-text"));
 static S_REVIEW_DATE: Lazy<Selector> = Lazy::new(|| sel(".review-item-date"));
 static S_REVIEW_DETAIL: Lazy<Selector> = Lazy::new(|| sel(".review-item-detail"));
-static S_REVIEW_ANSWER: Lazy<Selector> = Lazy::new(|| sel(".review-item-answer > div, .review-item-answer"));
+static S_REVIEW_ANSWER: Lazy<Selector> =
+    Lazy::new(|| sel(".review-item-answer > div, .review-item-answer"));
 static S_REVIEW_PHOTO: Lazy<Selector> = Lazy::new(|| sel(".review-item-photo img"));
 static S_CONTINUE: Lazy<Selector> = Lazy::new(|| sel("input[name=continue]"));
 static RE_RATING: Lazy<Regex> = Lazy::new(|| Regex::new(r"rating(\d)").unwrap());
@@ -684,11 +847,27 @@ pub fn parse_reviews(doc: &Html) -> Vec<Review> {
             let rating = r
                 .select(&S_REVIEW_RATING)
                 .next()
-                .and_then(|d| d.value().attr("class").and_then(|c| RE_RATING.captures(c).and_then(|m| m[1].parse().ok())))
+                .and_then(|d| {
+                    d.value()
+                        .attr("class")
+                        .and_then(|c| RE_RATING.captures(c).and_then(|m| m[1].parse().ok()))
+                })
                 .unwrap_or(0);
-            let text = r.select(&S_REVIEW_TEXT).next().map(text_with_breaks).unwrap_or_default();
-            let date = r.select(&S_REVIEW_DATE).next().map(text_of).unwrap_or_default();
-            let detail = r.select(&S_REVIEW_DETAIL).next().map(|e| squash(&text_of(e))).unwrap_or_default();
+            let text = r
+                .select(&S_REVIEW_TEXT)
+                .next()
+                .map(text_with_breaks)
+                .unwrap_or_default();
+            let date = r
+                .select(&S_REVIEW_DATE)
+                .next()
+                .map(text_of)
+                .unwrap_or_default();
+            let detail = r
+                .select(&S_REVIEW_DETAIL)
+                .next()
+                .map(|e| squash(&text_of(e)))
+                .unwrap_or_default();
             let reply = r
                 .select(&S_REVIEW_ANSWER_TEXT)
                 .next()
@@ -696,7 +875,12 @@ pub fn parse_reviews(doc: &Html) -> Vec<Review> {
                 .map(text_with_breaks)
                 .map(|t| strip_controls(&t))
                 .unwrap_or_default();
-            let author_avatar = r.select(&S_REVIEW_PHOTO).next().and_then(|i| i.value().attr("src")).map(abs_url).unwrap_or_default();
+            let author_avatar = r
+                .select(&S_REVIEW_PHOTO)
+                .next()
+                .and_then(|i| i.value().attr("src"))
+                .map(abs_url)
+                .unwrap_or_default();
             // на своей странице FunPay показывает, к какому заказу отзыв
             let order = r
                 .select(&S_REVIEW_ORDER)
@@ -704,52 +888,121 @@ pub fn parse_reviews(doc: &Html) -> Vec<Review> {
                 .and_then(|a| a.value().attr("href"))
                 .and_then(|h| RE_ORDER_HREF.captures(h).map(|c| c[1].to_string()))
                 .unwrap_or_default();
-            let author = r.select(&S_REVIEW_AUTHOR).next().map(text_of).unwrap_or_default();
+            let author = r
+                .select(&S_REVIEW_AUTHOR)
+                .next()
+                .map(text_of)
+                .unwrap_or_default();
             if text.is_empty() && date.is_empty() {
                 None
             } else {
-                Some(Review { rating, text, date, detail, reply, author_avatar, order, author })
+                Some(Review {
+                    rating,
+                    text,
+                    date,
+                    detail,
+                    reply,
+                    author_avatar,
+                    order,
+                    author,
+                })
             }
         })
         .collect()
 }
 
 pub fn parse_continue(doc: &Html) -> String {
-    doc.select(&S_CONTINUE).next().and_then(|i| i.value().attr("value")).unwrap_or("").to_string()
+    doc.select(&S_CONTINUE)
+        .next()
+        .and_then(|i| i.value().attr("value"))
+        .unwrap_or("")
+        .to_string()
 }
 
 pub fn parse_profile(html: &str, user_id: &str) -> Profile {
     let doc = Html::parse_document(html);
-    let mut p = Profile { user_id: user_id.to_string(), ..Default::default() };
-    p.name = doc.select(&S_H1_SPAN).next().map(text_of).unwrap_or_default();
-    p.avatar = doc.select(&S_PROFILE_AV).next().and_then(avatar_of).unwrap_or_default();
-    p.status = doc.select(&S_USER_STATUS).next().map(|e| squash(&text_of(e))).unwrap_or_default();
-    p.online = p.status.to_lowercase().contains("онлайн") || p.status.to_lowercase().contains("online");
+    let mut p = Profile {
+        user_id: user_id.to_string(),
+        ..Default::default()
+    };
+    p.name = doc
+        .select(&S_H1_SPAN)
+        .next()
+        .map(text_of)
+        .unwrap_or_default();
+    p.avatar = doc
+        .select(&S_PROFILE_AV)
+        .next()
+        .and_then(avatar_of)
+        .unwrap_or_default();
+    p.status = doc
+        .select(&S_USER_STATUS)
+        .next()
+        .map(|e| squash(&text_of(e)))
+        .unwrap_or_default();
+    p.online =
+        p.status.to_lowercase().contains("онлайн") || p.status.to_lowercase().contains("online");
     for it in doc.select(&S_PARAM_ITEM) {
-        let label = it.select(&S_H5).next().map(text_of).unwrap_or_default().to_lowercase();
+        let label = it
+            .select(&S_H5)
+            .next()
+            .map(text_of)
+            .unwrap_or_default()
+            .to_lowercase();
         if label.contains("регистрац") || label.contains("registration") {
             if let Some(v) = it.select(&S_NOWRAP).next() {
-                let lines: Vec<String> = v.text().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
+                let lines: Vec<String> = v
+                    .text()
+                    .map(|t| t.trim().to_string())
+                    .filter(|t| !t.is_empty())
+                    .collect();
                 p.reg_date = lines.first().cloned().unwrap_or_default();
                 p.reg_ago = lines.get(1).cloned().unwrap_or_default();
             }
         }
     }
-    p.rating = doc.select(&S_RATING_BIG).next().map(text_of).unwrap_or_default();
-    p.reviews_count = doc.select(&S_RATING_COUNT).next().map(|e| squash(&text_of(e))).unwrap_or_default();
+    p.rating = doc
+        .select(&S_RATING_BIG)
+        .next()
+        .map(text_of)
+        .unwrap_or_default();
+    p.reviews_count = doc
+        .select(&S_RATING_COUNT)
+        .next()
+        .map(|e| squash(&text_of(e)))
+        .unwrap_or_default();
     for o in doc.select(&S_OFFER) {
-        let Some(t) = o.select(&S_OFFER_TITLE).next() else { continue };
+        let Some(t) = o.select(&S_OFFER_TITLE).next() else {
+            continue;
+        };
         let offers: Vec<Offer> = o
             .select(&S_TC_ITEM)
             .map(|row| Offer {
-                title: row.select(&S_TC_DESC).next().map(|e| squash(&text_of(e))).filter(|s| !s.is_empty()).unwrap_or_else(|| "Без названия".into()),
-                price: row.select(&S_TC_PRICE).next().map(|e| squash(&text_of(e))).unwrap_or_default(),
-                server: row.select(&S_TC_SERVER).next().map(|e| squash(&text_of(e))).unwrap_or_default(),
+                title: row
+                    .select(&S_TC_DESC)
+                    .next()
+                    .map(|e| squash(&text_of(e)))
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "Без названия".into()),
+                price: row
+                    .select(&S_TC_PRICE)
+                    .next()
+                    .map(|e| squash(&text_of(e)))
+                    .unwrap_or_default(),
+                server: row
+                    .select(&S_TC_SERVER)
+                    .next()
+                    .map(|e| squash(&text_of(e)))
+                    .unwrap_or_default(),
                 url: row.value().attr("href").map(abs_url).unwrap_or_default(),
             })
             .collect();
         if !offers.is_empty() {
-            p.groups.push(OfferGroup { name: text_of(t), url: t.value().attr("href").map(abs_url).unwrap_or_default(), offers });
+            p.groups.push(OfferGroup {
+                name: text_of(t),
+                url: t.value().attr("href").map(abs_url).unwrap_or_default(),
+                offers,
+            });
         }
     }
     p.reviews = parse_reviews(&doc);
@@ -793,7 +1046,8 @@ static S_PAGE_HEADER: Lazy<Selector> = Lazy::new(|| sel("h1.page-header"));
 static S_REVIEW_ORDER: Lazy<Selector> = Lazy::new(|| sel(".review-item-order a"));
 static S_REVIEW_AUTHOR: Lazy<Selector> = Lazy::new(|| sel(".review-item-user .media-user-name"));
 static RE_ORDER_HREF: Lazy<Regex> = Lazy::new(|| Regex::new(r"/orders/([A-Z0-9]+)").unwrap());
-static S_REVIEW_ANSWER_TEXT: Lazy<Selector> = Lazy::new(|| sel(".review-item-answer > div:first-child"));
+static S_REVIEW_ANSWER_TEXT: Lazy<Selector> =
+    Lazy::new(|| sel(".review-item-answer > div:first-child"));
 
 /// Текст элемента с переносами строк на месте <br> и блоков, пробелы внутри строк сжаты.
 pub fn text_with_breaks(el: ElementRef) -> String {
@@ -808,7 +1062,12 @@ pub fn text_with_breaks(el: ElementRef) -> String {
             }
         }
     }
-    out.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join("\n").trim().to_string()
+    out.lines()
+        .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_string()
 }
 
 /// Убирает хвост «Редактировать Удалить», который FunPay кладёт рядом с ответом.
@@ -827,20 +1086,29 @@ fn strip_controls(s: &str) -> String {
     }
     t
 }
-static S_STATUS_SUCCESS: Lazy<Selector> = Lazy::new(|| sel(".page-header .text-success, .page-header .text-warning, .page-header .text-danger, .page-header span"));
+static S_STATUS_SUCCESS: Lazy<Selector> = Lazy::new(|| {
+    sel(".page-header .text-success, .page-header .text-warning, .page-header .text-danger, .page-header span")
+});
 static S_DIV: Lazy<Selector> = Lazy::new(|| sel("div"));
 static S_SPAN_H1: Lazy<Selector> = Lazy::new(|| sel("span.h1"));
 static S_STRONG: Lazy<Selector> = Lazy::new(|| sel("strong"));
-static S_CHAT_FLOAT_LINK: Lazy<Selector> = Lazy::new(|| sel(".chat-float .media-user-name a, .chat-header .media-user-name a"));
-static S_CHAT_FLOAT_AV: Lazy<Selector> = Lazy::new(|| sel(".chat-float .avatar-photo, .chat-header .avatar-photo, .chat-float .media-left img"));
+static S_CHAT_FLOAT_LINK: Lazy<Selector> =
+    Lazy::new(|| sel(".chat-float .media-user-name a, .chat-header .media-user-name a"));
+static S_CHAT_FLOAT_AV: Lazy<Selector> = Lazy::new(|| {
+    sel(".chat-float .avatar-photo, .chat-header .avatar-photo, .chat-float .media-left img")
+});
 static S_BTN_REFUND: Lazy<Selector> = Lazy::new(|| sel("button.btn-refund"));
 static S_BTN_COMPLETE: Lazy<Selector> = Lazy::new(|| sel("button.btn-complete"));
-static S_LOT_LINK: Lazy<Selector> = Lazy::new(|| sel("a[href*='/lots/offer'], a[href*='/chips/offer']"));
+static S_LOT_LINK: Lazy<Selector> =
+    Lazy::new(|| sel("a[href*='/lots/offer'], a[href*='/chips/offer']"));
 static S_REVIEW_H5: Lazy<Selector> = Lazy::new(|| sel(".order-review h5, .review-list h5"));
 static RE_ORDER_ID: Lazy<Regex> = Lazy::new(|| Regex::new(r"#([A-Z0-9]{6,10})").unwrap());
 
 pub fn find_order_ids(text: &str) -> Vec<String> {
-    let mut v: Vec<String> = RE_ORDER_ID.captures_iter(text).map(|c| c[1].to_string()).collect();
+    let mut v: Vec<String> = RE_ORDER_ID
+        .captures_iter(text)
+        .map(|c| c[1].to_string())
+        .collect();
     v.dedup();
     v
 }
@@ -856,7 +1124,12 @@ pub fn find_links(text: &str) -> Vec<(usize, usize, String)> {
     let mut out = Vec::new();
     for m in RE_ANY.find_iter(text) {
         let s = m.as_str();
-        let t = s.trim_end_matches(|c| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | '»' | '"' | '\'' | '…'));
+        let t = s.trim_end_matches(|c| {
+            matches!(
+                c,
+                '.' | ',' | ';' | ':' | '!' | '?' | '»' | '"' | '\'' | '…'
+            )
+        });
         if t.len() < 4 {
             continue;
         }
@@ -864,7 +1137,11 @@ pub fn find_links(text: &str) -> Vec<(usize, usize, String)> {
         if m.start() > 0 && text[..m.start()].ends_with('@') {
             continue;
         }
-        let url = if t.to_lowercase().starts_with("http") { t.to_string() } else { format!("https://{t}") };
+        let url = if t.to_lowercase().starts_with("http") {
+            t.to_string()
+        } else {
+            format!("https://{t}")
+        };
         out.push((m.start(), m.start() + t.len(), url));
     }
     out
@@ -888,7 +1165,11 @@ pub fn links_markdown(text: &str, links: &[(usize, usize, String)], tail: &str) 
         body.push('[');
         esc(&text[*a..*b], &mut body);
         body.push_str("](<");
-        body.push_str(&url.replace('>', "%3E").replace('<', "%3C").replace(' ', "%20"));
+        body.push_str(
+            &url.replace('>', "%3E")
+                .replace('<', "%3C")
+                .replace(' ', "%20"),
+        );
         body.push_str(">)");
         pos = *b;
     }
@@ -915,7 +1196,9 @@ pub fn links_markdown(text: &str, links: &[(usize, usize, String)], tail: &str) 
 /// Первая ссылка в тексте сообщения, с обрезанными хвостовыми знаками препинания.
 pub fn first_url(text: &str) -> Option<String> {
     let m = RE_LINK.find(text)?;
-    let s = m.as_str().trim_end_matches(|c| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | '»' | '"' | '\''));
+    let s = m
+        .as_str()
+        .trim_end_matches(|c| matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | '»' | '"' | '\''));
     if s.len() < 10 {
         None
     } else {
@@ -928,15 +1211,32 @@ pub fn parse_order(html: &str) -> Order {
     let mut o = Order::default();
     if let Some(h) = doc.select(&S_PAGE_HEADER).next() {
         let t = text_of(h);
-        o.id = t.split('#').nth(1).map(|s| s.split_whitespace().next().unwrap_or("").to_string()).unwrap_or_default();
+        o.id = t
+            .split('#')
+            .nth(1)
+            .map(|s| s.split_whitespace().next().unwrap_or("").to_string())
+            .unwrap_or_default();
     }
-    o.status = doc.select(&S_STATUS_SUCCESS).last().map(|e| squash(&text_of(e))).unwrap_or_default();
+    o.status = doc
+        .select(&S_STATUS_SUCCESS)
+        .last()
+        .map(|e| squash(&text_of(e)))
+        .unwrap_or_default();
     for it in doc.select(&S_PARAM_ITEM) {
-        let label = it.select(&S_H5).next().map(|e| squash(&text_of(e))).unwrap_or_default();
-        if label.is_empty() || label.contains("Действия") || label.to_lowercase().contains("отзыв") {
+        let label = it
+            .select(&S_H5)
+            .next()
+            .map(|e| squash(&text_of(e)))
+            .unwrap_or_default();
+        if label.is_empty() || label.contains("Действия") || label.to_lowercase().contains("отзыв")
+        {
             continue;
         }
-        let value = it.select(&S_DIV).last().map(|e| squash(&text_of(e))).unwrap_or_default();
+        let value = it
+            .select(&S_DIV)
+            .last()
+            .map(|e| squash(&text_of(e)))
+            .unwrap_or_default();
         let ll = label.to_lowercase();
         if ll.contains("игра") || ll.contains("game") {
             o.game = value.clone();
@@ -945,7 +1245,11 @@ pub fn parse_order(html: &str) -> Order {
             o.short_desc = value.clone();
         }
         if ll.contains("сумма") || ll.contains("amount") || ll.contains("total") {
-            let big = it.select(&S_SPAN_H1).next().map(text_of).unwrap_or_default();
+            let big = it
+                .select(&S_SPAN_H1)
+                .next()
+                .map(text_of)
+                .unwrap_or_default();
             let cur = it.select(&S_STRONG).last().map(text_of).unwrap_or_default();
             o.price = squash(&format!("{big} {cur}"));
             if o.price.is_empty() {
@@ -962,15 +1266,26 @@ pub fn parse_order(html: &str) -> Order {
     }
     if let Some(a) = doc.select(&S_CHAT_FLOAT_LINK).next() {
         o.peer_name = text_of(a);
-        o.peer_id = a.value().attr("href").and_then(|h| RE_USER_ID.captures(h).map(|c| c[1].to_string())).unwrap_or_default();
+        o.peer_id = a
+            .value()
+            .attr("href")
+            .and_then(|h| RE_USER_ID.captures(h).map(|c| c[1].to_string()))
+            .unwrap_or_default();
     }
-    o.peer_avatar = doc.select(&S_CHAT_FLOAT_AV).next().and_then(avatar_of).unwrap_or_default();
+    o.peer_avatar = doc
+        .select(&S_CHAT_FLOAT_AV)
+        .next()
+        .and_then(avatar_of)
+        .unwrap_or_default();
     o.can_refund = doc.select(&S_BTN_REFUND).next().is_some();
     o.can_confirm = doc.select(&S_BTN_COMPLETE).next().is_some();
     if o.can_confirm || html.contains("js-balance-pay") {
         o.is_buyer = true;
     }
-    if doc.select(&S_REVIEW_H5).any(|h| text_of(h).to_lowercase().contains("для продавца")) {
+    if doc
+        .select(&S_REVIEW_H5)
+        .any(|h| text_of(h).to_lowercase().contains("для продавца"))
+    {
         o.is_buyer = true;
     }
     if let Some(r) = doc.select(&S_REVIEW).next() {
@@ -978,17 +1293,42 @@ pub fn parse_order(html: &str) -> Order {
             .value()
             .attr("data-rating")
             .and_then(|v| v.parse().ok())
-            .or_else(|| r.select(&S_REVIEW_RATING).next().and_then(|d| d.value().attr("class").and_then(|c| RE_RATING.captures(c).and_then(|m| m[1].parse().ok()))))
+            .or_else(|| {
+                r.select(&S_REVIEW_RATING).next().and_then(|d| {
+                    d.value()
+                        .attr("class")
+                        .and_then(|c| RE_RATING.captures(c).and_then(|m| m[1].parse().ok()))
+                })
+            })
             .unwrap_or(0);
         o.review_rating = rating;
         o.has_review = rating > 0;
         if o.has_review {
-            o.review_text = r.select(&S_REVIEW_TEXT).next().map(text_with_breaks).unwrap_or_default();
-            o.review_reply = r.select(&S_REVIEW_ANSWER_TEXT).next().or_else(|| r.select(&S_REVIEW_ANSWER).next()).map(text_with_breaks).map(|t| strip_controls(&t)).unwrap_or_default();
-            o.reply_mine = r.select(&S_REVIEW_ANSWER).next().map(|a| text_of(a).contains("Редактировать") || text_of(a).contains("Edit")).unwrap_or(false);
+            o.review_text = r
+                .select(&S_REVIEW_TEXT)
+                .next()
+                .map(text_with_breaks)
+                .unwrap_or_default();
+            o.review_reply = r
+                .select(&S_REVIEW_ANSWER_TEXT)
+                .next()
+                .or_else(|| r.select(&S_REVIEW_ANSWER).next())
+                .map(text_with_breaks)
+                .map(|t| strip_controls(&t))
+                .unwrap_or_default();
+            o.reply_mine = r
+                .select(&S_REVIEW_ANSWER)
+                .next()
+                .map(|a| text_of(a).contains("Редактировать") || text_of(a).contains("Edit"))
+                .unwrap_or(false);
         }
     }
-    o.lot_url = doc.select(&S_LOT_LINK).next().and_then(|a| a.value().attr("href")).map(abs_url).unwrap_or_default();
+    o.lot_url = doc
+        .select(&S_LOT_LINK)
+        .next()
+        .and_then(|a| a.value().attr("href"))
+        .map(abs_url)
+        .unwrap_or_default();
     if let Some(c) = doc.select(&S_CHAT).next() {
         o.chat_node = c.value().attr("data-id").unwrap_or("").to_string();
     }
@@ -997,7 +1337,14 @@ pub fn parse_order(html: &str) -> Order {
 
 /// Текст для показа: без вариаторов эмодзи (рисуются квадратами) и прочих невидимых хвостов.
 pub fn display_text(s: &str) -> String {
-    s.chars().filter(|c| !matches!(*c, '\u{FE0F}' | '\u{FE0E}' | '\u{200B}' | '\u{2060}' | '\u{FEFF}')).collect()
+    s.chars()
+        .filter(|c| {
+            !matches!(
+                *c,
+                '\u{FE0F}' | '\u{FE0E}' | '\u{200B}' | '\u{2060}' | '\u{FEFF}'
+            )
+        })
+        .collect()
 }
 
 /// Ответ в формате расширения: «╭─ ⤸ цитата\n╰ ответ» → (цитата, ответ).
@@ -1049,8 +1396,14 @@ mod tests2 {
         assert_eq!(t, "Да, есть");
         assert_eq!(split_reply("просто").0, None);
         assert_eq!(preview_text("╭─ ⤸ Есть ключ?\n╰ Да,\nесть"), "↩ Да, есть");
-        assert_eq!(preview_text("💛\nСпасибо   за заказ"), "💛 Спасибо за заказ");
-        assert_eq!(find_order_ids("Покупатель оплатил заказ #F88412AB. Товар"), vec!["F88412AB"]);
+        assert_eq!(
+            preview_text("💛\nСпасибо   за заказ"),
+            "💛 Спасибо за заказ"
+        );
+        assert_eq!(
+            find_order_ids("Покупатель оплатил заказ #F88412AB. Товар"),
+            vec!["F88412AB"]
+        );
     }
 }
 
@@ -1058,7 +1411,8 @@ mod tests2 {
 
 static S_OFFER_FORM: Lazy<Selector> = Lazy::new(|| sel("form.form-offer-editor"));
 static S_ANY_FORM: Lazy<Selector> = Lazy::new(|| sel("form"));
-static S_FORM_INPUT: Lazy<Selector> = Lazy::new(|| sel("input[name], textarea[name], select[name]"));
+static S_FORM_INPUT: Lazy<Selector> =
+    Lazy::new(|| sel("input[name], textarea[name], select[name]"));
 static S_OPTION: Lazy<Selector> = Lazy::new(|| sel("option"));
 
 /// Все поля формы лота так, как их отправил бы браузер (как Account.get_lot_fields в Cardinal):
@@ -1066,7 +1420,10 @@ static S_OPTION: Lazy<Selector> = Lazy::new(|| sel("option"));
 pub fn parse_offer_form(html: &str) -> Vec<(String, String)> {
     let doc = Html::parse_document(html);
     let form = doc.select(&S_OFFER_FORM).next().or_else(|| {
-        doc.select(&S_ANY_FORM).find(|f| f.select(&S_FORM_INPUT).any(|i| i.value().attr("name") == Some("node_id")))
+        doc.select(&S_ANY_FORM).find(|f| {
+            f.select(&S_FORM_INPUT)
+                .any(|i| i.value().attr("name") == Some("node_id"))
+        })
     });
     let Some(form) = form else { return vec![] };
     let mut out: Vec<(String, String)> = Vec::new();
@@ -1083,12 +1440,20 @@ pub fn parse_offer_form(html: &str) -> Vec<(String, String)> {
                 opts.iter()
                     .find(|o| o.value().attr("selected").is_some())
                     .or(opts.first())
-                    .map(|o| o.value().attr("value").map(|s| s.to_string()).unwrap_or_else(|| text_of(*o)))
+                    .map(|o| {
+                        o.value()
+                            .attr("value")
+                            .map(|s| s.to_string())
+                            .unwrap_or_else(|| text_of(*o))
+                    })
                     .unwrap_or_default()
             }
             _ => {
                 let ty = v.attr("type").unwrap_or("text").to_ascii_lowercase();
-                if matches!(ty.as_str(), "submit" | "button" | "file" | "image" | "reset") {
+                if matches!(
+                    ty.as_str(),
+                    "submit" | "button" | "file" | "image" | "reset"
+                ) {
                     continue;
                 }
                 if ty == "checkbox" || ty == "radio" {
@@ -1141,11 +1506,15 @@ mod tests_form {
 <input type="checkbox" name="active" checked><input type="checkbox" name="auto_delivery">
 <button type="submit" name="go">Сохранить</button></form>"#;
         let mut f = parse_offer_form(html);
-        let get = |f: &Vec<(String, String)>, k: &str| f.iter().find(|x| x.0 == k).map(|x| x.1.clone());
+        let get =
+            |f: &Vec<(String, String)>, k: &str| f.iter().find(|x| x.0 == k).map(|x| x.1.clone());
         assert_eq!(get(&f, "csrf_token").as_deref(), Some("tok"));
         assert_eq!(get(&f, "fields[type]").as_deref(), Some("a"));
         assert_eq!(get(&f, "server_id").as_deref(), Some("11"));
-        assert_eq!(get(&f, "fields[desc][ru]").as_deref(), Some("старое\nописание"));
+        assert_eq!(
+            get(&f, "fields[desc][ru]").as_deref(),
+            Some("старое\nописание")
+        );
         assert_eq!(get(&f, "active").as_deref(), Some("on"));
         assert!(get(&f, "auto_delivery").is_none());
         assert!(get(&f, "go").is_none());
@@ -1168,12 +1537,15 @@ mod tests_reviews {
         assert_eq!(r[0].order, "QK6Z4MYV");
         assert_eq!(r[0].author, "dimaTDM1337");
         assert_eq!(r[0].text, "nice servers");
-        assert!(r[0].reply.starts_with("Спасибо за отзыв! 🤝\n⸨"), "{}", r[0].reply);
+        assert!(
+            r[0].reply.starts_with("Спасибо за отзыв! 🤝\n⸨"),
+            "{}",
+            r[0].reply
+        );
         assert!(!r[0].reply.contains("Редактировать"));
         assert_eq!(r[1].order, "JPAL2G1C");
     }
 }
-
 
 /// Раздел своих лотов на странице профиля: id раздела, игра (если указана) и название.
 #[derive(Debug, Clone, Default)]
@@ -1191,18 +1563,25 @@ pub fn parse_raise_groups(html: &str) -> Vec<RaiseGroup> {
     let doc = Html::parse_document(html);
     let mut out = Vec::new();
     for div in doc.select(&S_OFFER_TITLE_BOX) {
-        let Some(a) = div.select(&S_OFFER_TITLE_A).next() else { continue };
+        let Some(a) = div.select(&S_OFFER_TITLE_A).next() else {
+            continue;
+        };
         let href = a.value().attr("href").unwrap_or("");
         if href.contains("/chips/") {
             continue;
         }
-        let Some(node) = RE_LOTS_NODE.captures(href).map(|c| c[1].to_string()) else { continue };
+        let Some(node) = RE_LOTS_NODE.captures(href).map(|c| c[1].to_string()) else {
+            continue;
+        };
         let game = div.value().attr("data-game-id").unwrap_or("").to_string();
-        out.push(RaiseGroup { node, game, title: text_of(a) });
+        out.push(RaiseGroup {
+            node,
+            game,
+            title: text_of(a),
+        });
     }
     out
 }
-
 
 /// Окно "Информация об операции": строки таблицы и ссылка на внешнюю транзакцию.
 pub fn parse_transaction_info(html: &str) -> (String, Vec<(String, String)>, String) {
@@ -1215,9 +1594,17 @@ pub fn parse_transaction_info(html: &str) -> (String, Vec<(String, String)>, Str
     let mut link = String::new();
     let mut title = String::new();
     for r in doc.select(&tr) {
-        let (Some(h), Some(d)) = (r.select(&th).next(), r.select(&td).next()) else { continue };
+        let (Some(h), Some(d)) = (r.select(&th).next(), r.select(&td).next()) else {
+            continue;
+        };
         let k = text_of(h);
-        let v = d.text().collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+        let v = d
+            .text()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
         if let Some(href) = d.select(&a).next().and_then(|x| x.value().attr("href")) {
             if href.starts_with("http") && link.is_empty() {
                 link = href.to_string();

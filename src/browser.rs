@@ -29,7 +29,8 @@ mod imp {
         static B: RefCell<Option<Browser>> = const { RefCell::new(None) };
     }
 
-    static LOADER: &[u8] = include_bytes!("../patches/webview2-com-sys-0.39.1/x64/WebView2Loader.dll");
+    static LOADER: &[u8] =
+        include_bytes!("../patches/webview2-com-sys-0.39.1/x64/WebView2Loader.dll");
 
     /// Кладём WebView2Loader.dll в папку приложения и загружаем по полному пути.
     fn ensure_loader() -> bool {
@@ -38,11 +39,17 @@ mod imp {
             fn LoadLibraryW(name: *const u16) -> isize;
         }
         let p = crate::config::dir().join("WebView2Loader.dll");
-        let need = std::fs::metadata(&p).map(|m| m.len() != LOADER.len() as u64).unwrap_or(true);
+        let need = std::fs::metadata(&p)
+            .map(|m| m.len() != LOADER.len() as u64)
+            .unwrap_or(true);
         if need {
             let _ = std::fs::write(&p, LOADER);
         }
-        let w: Vec<u16> = p.to_string_lossy().encode_utf16().chain(std::iter::once(0)).collect();
+        let w: Vec<u16> = p
+            .to_string_lossy()
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
         unsafe { LoadLibraryW(w.as_ptr()) != 0 }
     }
 
@@ -63,14 +70,19 @@ mod imp {
                     // стирать или разлогинивать (выход на сайте убил бы и сессию в приложении).
                     // Два имени по очереди: прошлое приватное окно точно уже закрыто.
                     let n = LOGIN_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 2;
-                    b = b.with_incognito(true).with_profile_name(format!("fptlogin{n}"));
+                    b = b
+                        .with_incognito(true)
+                        .with_profile_name(format!("fptlogin{n}"));
                 } else {
                     // вкладки с куками аккаунта представляются сайту так же, как запросы программы
                     b = b.with_user_agent(crate::fp::ua());
                 }
                 b.with_url("about:blank")
                     .with_visible(false)
-                    .with_bounds(Rect { position: LogicalPosition::new(0, 0).into(), size: LogicalSize::new(10, 10).into() })
+                    .with_bounds(Rect {
+                        position: LogicalPosition::new(0, 0).into(),
+                        size: LogicalSize::new(10, 10).into(),
+                    })
                     .with_document_title_changed_handler(move |t| post(move |u| u.tab_title(id, t)))
                     .with_on_page_load_handler(move |ev, url| {
                         let loading = matches!(ev, PageLoadEvent::Started);
@@ -98,12 +110,18 @@ mod imp {
     const MAIN_HOST: &str = "funpay.com";
 
     fn is_funpay(c: &wry::cookie::Cookie<'_>) -> bool {
-        c.domain().map(|d| d.trim_start_matches('.').ends_with("funpay.com")).unwrap_or(false)
+        c.domain()
+            .map(|d| d.trim_start_matches('.').ends_with("funpay.com"))
+            .unwrap_or(false)
     }
 
     /// Удаляет куку в обоих вариантах: для самого домена и для домена с поддоменами.
     fn delete_both(wv: &WebView, c: &wry::cookie::Cookie<'_>) {
-        let host = c.domain().unwrap_or("funpay.com").trim_start_matches('.').to_string();
+        let host = c
+            .domain()
+            .unwrap_or("funpay.com")
+            .trim_start_matches('.')
+            .to_string();
         let path = c.path().unwrap_or("/").to_string();
         for d in [host.clone(), format!("..{host}")] {
             let del = wry::cookie::Cookie::build((c.name().to_string(), c.value().to_string()))
@@ -120,14 +138,22 @@ mod imp {
         }
         // Перед тем как положить куки аккаунта, убираем такие же старые. Если в браузере был
         // другой аккаунт (другой golden_key), убираем все куки FunPay, чтобы от него ничего не осталось.
-        let new_gk = cookies.iter().find(|(k, _)| k == "golden_key").map(|(_, v)| v.as_str());
+        let new_gk = cookies
+            .iter()
+            .find(|(k, _)| k == "golden_key")
+            .map(|(_, v)| v.as_str());
         if let Ok(list) = wv.cookies() {
             let cur: Vec<_> = list.into_iter().filter(|c| is_funpay(c)).collect();
-            let switching = cur.iter().any(|c| c.name() == "golden_key" && Some(c.value()) != new_gk);
+            let switching = cur
+                .iter()
+                .any(|c| c.name() == "golden_key" && Some(c.value()) != new_gk);
             for c in &cur {
                 // одноимённые куки поддоменов (PHPSESSID на support.funpay.com) не трогаем,
                 // кроме смены аккаунта
-                let main = c.domain().map(|d| d.trim_start_matches('.') == MAIN_HOST).unwrap_or(false);
+                let main = c
+                    .domain()
+                    .map(|d| d.trim_start_matches('.') == MAIN_HOST)
+                    .unwrap_or(false);
                 if switching || (main && cookies.iter().any(|(k, _)| k == c.name())) {
                     delete_both(wv, c);
                 }
@@ -145,16 +171,34 @@ mod imp {
     }
 
     /// Открывает (или переиспользует) вкладку id и грузит в неё адрес. Вкладка 0 — вход.
-    pub fn open_tab(app: &AppWindow, id: i32, url: &str, cookies: &[(String, String)]) -> Result<(), String> {
+    pub fn open_tab(
+        app: &AppWindow,
+        id: i32,
+        url: &str,
+        cookies: &[(String, String)],
+    ) -> Result<(), String> {
         let exists = B.with(|b| b.borrow().is_some());
         if !exists {
             if !ensure_loader() {
                 return Err(NO_WV2.into());
             }
             let ctx = WebContext::new(Some(crate::config::dir().join("WebView2")));
-            B.with(|b| *b.borrow_mut() = Some(Browser { ctx, views: Vec::new(), active: -1, rect: (0.0, 0.0, 0.0, 0.0), visible: false }));
+            B.with(|b| {
+                *b.borrow_mut() = Some(Browser {
+                    ctx,
+                    views: Vec::new(),
+                    active: -1,
+                    rect: (0.0, 0.0, 0.0, 0.0),
+                    visible: false,
+                })
+            });
         }
-        let has = B.with(|b| b.borrow().as_ref().map(|br| br.views.iter().any(|v| v.id == id)).unwrap_or(false));
+        let has = B.with(|b| {
+            b.borrow()
+                .as_ref()
+                .map(|br| br.views.iter().any(|v| v.id == id))
+                .unwrap_or(false)
+        });
         if !has {
             let res = B.with(|b| {
                 let mut g = b.borrow_mut();
@@ -268,7 +312,12 @@ mod imp {
         B.with(|b| {
             let mut g = b.borrow_mut();
             let Some(br) = g.as_mut() else { return };
-            let r = (app.get_browser_x(), app.get_browser_y(), app.get_browser_w(), app.get_browser_h());
+            let r = (
+                app.get_browser_x(),
+                app.get_browser_y(),
+                app.get_browser_w(),
+                app.get_browser_h(),
+            );
             let moved = r != br.rect;
             br.rect = r;
             let changed_vis = show != br.visible;
@@ -298,7 +347,10 @@ mod imp {
         let mut out = Vec::new();
         login_view(|wv| {
             if let Ok(v) = wv.cookies_for_url("https://funpay.com/") {
-                out = v.into_iter().map(|c| (c.name().to_string(), c.value().to_string())).collect();
+                out = v
+                    .into_iter()
+                    .map(|c| (c.name().to_string(), c.value().to_string()))
+                    .collect();
             }
         });
         out
@@ -327,12 +379,13 @@ mod imp {
         B.with(|b| {
             if let Some(br) = b.borrow().as_ref() {
                 if let Some(v) = br.views.iter().find(|v| v.id == 0) {
-                    let _ = v.wv.evaluate_script_with_callback("navigator.userAgent", |r| {
-                        let ua: String = serde_json::from_str(&r).unwrap_or_default();
-                        if !ua.is_empty() {
-                            *UA.lock().unwrap() = ua;
-                        }
-                    });
+                    let _ =
+                        v.wv.evaluate_script_with_callback("navigator.userAgent", |r| {
+                            let ua: String = serde_json::from_str(&r).unwrap_or_default();
+                            if !ua.is_empty() {
+                                *UA.lock().unwrap() = ua;
+                            }
+                        });
                 }
             }
         });
@@ -379,9 +432,18 @@ mod imp {
         use winreg::RegKey;
         const GUID: &str = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
         let spots = [
-            (HKEY_LOCAL_MACHINE, format!("SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{GUID}")),
-            (HKEY_LOCAL_MACHINE, format!("SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{GUID}")),
-            (HKEY_CURRENT_USER, format!("SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{GUID}")),
+            (
+                HKEY_LOCAL_MACHINE,
+                format!("SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{GUID}"),
+            ),
+            (
+                HKEY_LOCAL_MACHINE,
+                format!("SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{GUID}"),
+            ),
+            (
+                HKEY_CURRENT_USER,
+                format!("SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\{GUID}"),
+            ),
         ];
         for (root, path) in spots {
             if let Ok(key) = RegKey::predef(root).open_subkey(&path) {
@@ -400,11 +462,18 @@ mod imp {
 #[cfg(not(windows))]
 mod imp {
     use crate::AppWindow;
-    pub fn open(_app: &AppWindow, url: &str, _cookies: &[(String, String)]) -> Result<(), String> {
-        crate::sys::open_external(url);
-        Err("external".into())
+    pub fn open(_app: &AppWindow, _url: &str, _cookies: &[(String, String)]) -> Result<(), String> {
+        Err(
+            "Встроенный вход через браузер доступен только в Windows. Войдите по Golden Key."
+                .into(),
+        )
     }
-    pub fn open_tab(_app: &AppWindow, _id: i32, url: &str, _cookies: &[(String, String)]) -> Result<(), String> {
+    pub fn open_tab(
+        _app: &AppWindow,
+        _id: i32,
+        url: &str,
+        _cookies: &[(String, String)],
+    ) -> Result<(), String> {
         crate::sys::open_external(url);
         Err("external".into())
     }

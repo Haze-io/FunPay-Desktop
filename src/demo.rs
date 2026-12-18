@@ -12,7 +12,10 @@ pub fn demo_gif(w: u16, h: u16, n: usize) -> Vec<u8> {
         e.set_repeat(gif::Repeat::Infinite).unwrap();
         for i in 0..n {
             let a = i as f32 / n as f32 * std::f32::consts::TAU;
-            let (cx, cy) = (w as f32 / 2.0 + a.cos() * w as f32 * 0.28, h as f32 / 2.0 + a.sin() * h as f32 * 0.28);
+            let (cx, cy) = (
+                w as f32 / 2.0 + a.cos() * w as f32 * 0.28,
+                h as f32 / 2.0 + a.sin() * h as f32 * 0.28,
+            );
             let mut px = Vec::with_capacity(w as usize * h as usize * 4);
             for y in 0..h {
                 for x in 0..w {
@@ -21,7 +24,12 @@ pub fn demo_gif(w: u16, h: u16, n: usize) -> Vec<u8> {
                         px.extend_from_slice(&[255, 214, 92, 255]);
                     } else {
                         let t = y as f32 / h as f32;
-                        px.extend_from_slice(&[(60.0 + 40.0 * t) as u8, (90.0 + 30.0 * t) as u8, (200.0 - 60.0 * t) as u8, 255]);
+                        px.extend_from_slice(&[
+                            (60.0 + 40.0 * t) as u8,
+                            (90.0 + 30.0 * t) as u8,
+                            (200.0 - 60.0 * t) as u8,
+                            255,
+                        ]);
                     }
                 }
             }
@@ -40,16 +48,26 @@ fn pic(w: u32, h: u32, a: [u8; 3], b: [u8; 3]) -> Image {
         for x in 0..w {
             let t = (x + y) as f32 / (w + h) as f32;
             let c = |i: usize| (a[i] as f32 * (1.0 - t) + b[i] as f32 * t) as u8;
-            let ring = ((x as f32 - w as f32 * 0.6).powi(2) + (y as f32 - h as f32 * 0.4).powi(2)).sqrt() < (w.min(h) as f32 * 0.18);
+            let ring = ((x as f32 - w as f32 * 0.6).powi(2) + (y as f32 - h as f32 * 0.4).powi(2))
+                .sqrt()
+                < (w.min(h) as f32 * 0.18);
             let k = if ring { 255 } else { 0 };
-            px[(y * w + x) as usize] = Rgba8Pixel { r: c(0).max(k / 2), g: c(1).max(k / 2), b: c(2).max(k / 3), a: 255 };
+            px[(y * w + x) as usize] = Rgba8Pixel {
+                r: c(0).max(k / 2),
+                g: c(1).max(k / 2),
+                b: c(2).max(k / 3),
+                a: 255,
+            };
         }
     }
     Image::from_rgba8(buf)
 }
 
 fn m(id: u64, author_id: &str, author: &str, sec: u32, text: &str, img: Option<&str>) -> Message {
-    let base = NaiveDate::from_ymd_opt(2026, 10, 28).unwrap().and_hms_opt(14, 0, 0).unwrap();
+    let base = NaiveDate::from_ymd_opt(2026, 10, 28)
+        .unwrap()
+        .and_hms_opt(14, 0, 0)
+        .unwrap();
     Message {
         id,
         author_id: author_id.into(),
@@ -72,33 +90,79 @@ pub fn fill(scene: &str) {
         {
             let mut c = u.cfg.lock().unwrap();
             if c.templates.is_empty() {
-                let t = |id: &str, name: &str, text: &str, color: &str, bind: i32| crate::templates::Template {
-                    id: id.into(),
-                    name: name.into(),
-                    text: text.into(),
-                    color: color.into(),
-                    image: String::new(),
-                    image_first: true,
-                    bind,
+                let t = |id: &str, name: &str, text: &str, color: &str, bind: i32| {
+                    crate::templates::Template {
+                        id: id.into(),
+                        name: name.into(),
+                        text: text.into(),
+                        color: color.into(),
+                        image: String::new(),
+                        image_first: true,
+                        bind,
+                    }
                 };
                 c.templates = vec![
-                    t("t1", "Привет", "$welcome, $username! Чем могу помочь?", "", 1),
-                    t("t2", "Выдача", "Ваш ключ выше. Заказ $order_id, активируйте в Steam. Хорошей игры!", "#2EA44F", 2),
-                    t("t3", "Отзыв", "Спасибо за покупку! Буду рад отзыву: $order_link", "#E5A50A", 3),
+                    t(
+                        "t1",
+                        "Привет",
+                        "$welcome, $username! Чем могу помочь?",
+                        "",
+                        1,
+                    ),
+                    t(
+                        "t2",
+                        "Выдача",
+                        "Ваш ключ выше. Заказ $order_id, активируйте в Steam. Хорошей игры!",
+                        "#2EA44F",
+                        2,
+                    ),
+                    t(
+                        "t3",
+                        "Отзыв",
+                        "Спасибо за покупку! Буду рад отзыву: $order_link",
+                        "#E5A50A",
+                        3,
+                    ),
                     t("t4", "Подождите", "Минутку, проверяю наличие", "#8E5CF7", 4),
                 ];
                 c.auto_cmds = vec![
-                    crate::templates::AutoCmd { id: "a1".into(), trigger: "!помощь".into(), response: "$welcome! Опишите проблему, отвечу в течение часа.".into(), ..Default::default() },
-                    crate::templates::AutoCmd { id: "a2".into(), trigger: "гарантия".into(), response: "Гарантия 7 дней на все ключи.".into(), exact: false, ..Default::default() },
+                    crate::templates::AutoCmd {
+                        id: "a1".into(),
+                        trigger: "!помощь".into(),
+                        response: "$welcome! Опишите проблему, отвечу в течение часа.".into(),
+                        ..Default::default()
+                    },
+                    crate::templates::AutoCmd {
+                        id: "a2".into(),
+                        trigger: "гарантия".into(),
+                        response: "Гарантия 7 дней на все ключи.".into(),
+                        exact: false,
+                        ..Default::default()
+                    },
                 ];
             }
         }
-        u.logged_in(Me { id: "1".into(), name: "XaviersDev".into(), avatar: String::new(), balance: "12 480 ₽".into() });
+        u.logged_in(Me {
+            id: "1".into(),
+            name: "XaviersDev".into(),
+            avatar: String::new(),
+            balance: "12 480 ₽".into(),
+        });
         {
             let mut c = u.cfg.lock().unwrap();
             c.accounts = vec![
-                crate::config::SavedAccount { id: "1".into(), name: "XaviersDev".into(), ..Default::default() },
-                crate::config::SavedAccount { id: "2".into(), name: "keys_store24".into(), proxy: "socks5h://user:pass@185.22.14.7:1080".into(), proxy_strict: true, ..Default::default() },
+                crate::config::SavedAccount {
+                    id: "1".into(),
+                    name: "XaviersDev".into(),
+                    ..Default::default()
+                },
+                crate::config::SavedAccount {
+                    id: "2".into(),
+                    name: "keys_store24".into(),
+                    proxy: "socks5h://user:pass@185.22.14.7:1080".into(),
+                    proxy_strict: true,
+                    ..Default::default()
+                },
             ];
         }
         u.rebuild_accounts();
@@ -112,28 +176,53 @@ pub fn fill(scene: &str) {
         };
         {
             let mut c = u.cfg.lock().unwrap();
-            c.last_outgoing.insert("104".into(), "Готово, проверяйте".into());
+            c.last_outgoing
+                .insert("104".into(), "Готово, проверяйте".into());
         }
         u.chats_updated(vec![
-            chat("101", "darkness21", "Оплатил. Ключ ещё есть?", "14:18", false),
+            chat(
+                "101",
+                "darkness21",
+                "Оплатил. Ключ ещё есть?",
+                "14:18",
+                false,
+            ),
             chat("102", "vlad_storm", "А на месяц можно?", "14:21", true),
             chat("103", "k1rill_play", "Оплатил, жду выдачу", "14:20", true),
             chat("104", "m1lkyway", "Готово, проверяйте", "12:30", false),
             chat("105", "sanych", "Спасибо, всё работает 🔥", "11:18", false),
-            chat("106", "terranex", "Скинь скрины, пожалуйста", "вчера", false),
+            chat(
+                "106",
+                "terranex",
+                "Скинь скрины, пожалуйста",
+                "вчера",
+                false,
+            ),
             chat("107", "ghostin", "Ок, жду", "Пн", false),
             chat("108", "nasty_mew", "Изображение", "Вс", false),
         ]);
         // картинки альбома
         let urls = ["demo://1", "demo://2", "demo://3", "demo://4"];
-        let colors = [([58, 127, 213], [118, 87, 230]), ([255, 138, 122], [228, 80, 127]), ([98, 214, 190], [44, 158, 149]), ([255, 203, 115], [242, 151, 58])];
+        let colors = [
+            ([58, 127, 213], [118, 87, 230]),
+            ([255, 138, 122], [228, 80, 127]),
+            ([98, 214, 190], [44, 158, 149]),
+            ([255, 203, 115], [242, 151, 58]),
+        ];
         for (i, url) in urls.iter().enumerate() {
             let (w, h) = if i == 0 { (640, 400) } else { (400, 400) };
-            u.imgs.insert(crate::imgcache::key(THUMB, url), (pic(w, h, colors[i].0, colors[i].1), w, h));
+            u.imgs.insert(
+                crate::imgcache::key(THUMB, url),
+                (pic(w, h, colors[i].0, colors[i].1), w, h),
+            );
         }
         // последняя картинка гифкой: шарик бегает по кругу
         if let Some(sh) = crate::anim::sheet(&demo_gif(400, 400, 16), 560, 6_000_000, &|i| i) {
-            u.anim_ready(&crate::imgcache::key(THUMB, "demo://4"), Image::from_rgba8(sh.buf), sh.info);
+            u.anim_ready(
+                &crate::imgcache::key(THUMB, "demo://4"),
+                Image::from_rgba8(sh.buf),
+                sh.info,
+            );
         }
         if scene == "list" {
             return;
@@ -179,8 +268,19 @@ pub fn fill(scene: &str) {
         u.update_fpt_banner();
         {
             let mut c = u.cfg.lock().unwrap();
-            c.pinned_msgs.insert("101".into(), crate::config::PinnedMsg { key: "5".into(), author: "FunPay".into(), text: "Покупатель darkness21 оплатил заказ #F88412AB".into() });
-            c.folders = vec![crate::config::UserFolder { id: "f1".into(), name: "Работа".into(), chats: vec!["101".into(), "103".into()] }];
+            c.pinned_msgs.insert(
+                "101".into(),
+                crate::config::PinnedMsg {
+                    key: "5".into(),
+                    author: "FunPay".into(),
+                    text: "Покупатель darkness21 оплатил заказ #F88412AB".into(),
+                },
+            );
+            c.folders = vec![crate::config::UserFolder {
+                id: "f1".into(),
+                name: "Работа".into(),
+                chats: vec!["101".into(), "103".into()],
+            }];
             c.pinned_chats = vec!["102".into()];
             c.muted.insert("105".into());
         }
@@ -245,7 +345,14 @@ pub fn scene(name: &str) {
         "card" => u.open_card(),
         "lots" | "loteditor" => {
             u.open_lots();
-            let l = |id: &str, title: &str, cat: &str, price: &str, amount: &str, server: &str, active: bool, auto: bool| crate::lots::MyLot {
+            let l = |id: &str,
+                     title: &str,
+                     cat: &str,
+                     price: &str,
+                     amount: &str,
+                     server: &str,
+                     active: bool,
+                     auto: bool| crate::lots::MyLot {
                 id: id.into(),
                 title: title.into(),
                 node: "1".into(),
@@ -260,14 +367,86 @@ pub fn scene(name: &str) {
             u.lots_loaded(
                 gen,
                 Ok(vec![
-                    l("1", "Steam-ключ Hollow Knight, активация в любом регионе", "Hollow Knight, Ключи", "349 ₽", "12", "", true, true),
-                    l("2", "Hades II, ключ Steam", "Hollow Knight, Ключи", "850.001426 ₽", "3", "", true, true),
-                    l("6", "Silksong, предзаказ, ключ Steam", "Hollow Knight, Ключи", "1219.226069 ₽", "", "", true, false),
-                    l("3", "Буст MMR, Solo, 4000-4500 (цена за одну победу)", "Dota 2, Буст", "150.1222 ₽", "", "Европа", true, false),
-                    l("4", "Калибровка аккаунта, 10 игр", "Dota 2, Буст", "1 190 ₽", "", "Европа", false, false),
-                    l("7", "Arcane Fragment, моментальная передача", "Standoff 2, Голда", "61.955193 ₽", "65", "", true, true),
-                    l("8", "1000 голды, вывод через рынок", "Standoff 2, Голда", "219.226069 ₽", "8", "", true, false),
-                    l("5", "Подписка Premium на 1 месяц", "Spotify, Premium", "164.419552 ₽", "40", "", true, true),
+                    l(
+                        "1",
+                        "Steam-ключ Hollow Knight, активация в любом регионе",
+                        "Hollow Knight, Ключи",
+                        "349 ₽",
+                        "12",
+                        "",
+                        true,
+                        true,
+                    ),
+                    l(
+                        "2",
+                        "Hades II, ключ Steam",
+                        "Hollow Knight, Ключи",
+                        "850.001426 ₽",
+                        "3",
+                        "",
+                        true,
+                        true,
+                    ),
+                    l(
+                        "6",
+                        "Silksong, предзаказ, ключ Steam",
+                        "Hollow Knight, Ключи",
+                        "1219.226069 ₽",
+                        "",
+                        "",
+                        true,
+                        false,
+                    ),
+                    l(
+                        "3",
+                        "Буст MMR, Solo, 4000-4500 (цена за одну победу)",
+                        "Dota 2, Буст",
+                        "150.1222 ₽",
+                        "",
+                        "Европа",
+                        true,
+                        false,
+                    ),
+                    l(
+                        "4",
+                        "Калибровка аккаунта, 10 игр",
+                        "Dota 2, Буст",
+                        "1 190 ₽",
+                        "",
+                        "Европа",
+                        false,
+                        false,
+                    ),
+                    l(
+                        "7",
+                        "Arcane Fragment, моментальная передача",
+                        "Standoff 2, Голда",
+                        "61.955193 ₽",
+                        "65",
+                        "",
+                        true,
+                        true,
+                    ),
+                    l(
+                        "8",
+                        "1000 голды, вывод через рынок",
+                        "Standoff 2, Голда",
+                        "219.226069 ₽",
+                        "8",
+                        "",
+                        true,
+                        false,
+                    ),
+                    l(
+                        "5",
+                        "Подписка Premium на 1 месяц",
+                        "Spotify, Premium",
+                        "164.419552 ₽",
+                        "40",
+                        "",
+                        true,
+                        true,
+                    ),
                 ]),
             );
             if name == "loteditor" {
@@ -311,7 +490,13 @@ XXXXX-BBBBB-22222</textarea></div>
         "templates" | "tpllook" | "autos" => {
             u.st(|s| {
                 s.set_tpl_open(true);
-                s.set_tpl_tab(if name == "tpllook" { 1 } else if name == "autos" { 2 } else { 0 });
+                s.set_tpl_tab(if name == "tpllook" {
+                    1
+                } else if name == "autos" {
+                    2
+                } else {
+                    0
+                });
             });
         }
         "tplcolor" => {
@@ -337,21 +522,37 @@ XXXXX-BBBBB-22222</textarea></div>
         }
         "notes" => u.st(|s| s.set_notes_open(true)).unwrap_or(()),
         "cmd" => u.cmd_query("/"),
-        "ai" => u.st(|s| {
-            s.set_ai_busy(false);
-            s.set_ai_orig("щас скину ключ".into());
-        }).unwrap_or(()),
+        "ai" => u
+            .st(|s| {
+                s.set_ai_busy(false);
+                s.set_ai_orig("щас скину ключ".into());
+            })
+            .unwrap_or(()),
         "popup" => {
             slint::Timer::single_shot(std::time::Duration::from_millis(1500), || {
                 with_ui(|u| {
                     u.pop_test();
                     let pop = u.cfg.lock().unwrap().popup.clone();
-                    u.show_note("102", "vlad_storm", "А на месяц можно? И есть ли скидка, если взять сразу три ключа?", "", &pop);
+                    u.show_note(
+                        "102",
+                        "vlad_storm",
+                        "А на месяц можно? И есть ли скидка, если взять сразу три ключа?",
+                        "",
+                        &pop,
+                    );
                 });
             });
         }
         "pos2" | "pos3" | "pos1" | "full" => {
-            u.tpl_set("pos", match name { "pos2" => 2, "pos3" => 3, "pos1" => 1, _ => 0 });
+            u.tpl_set(
+                "pos",
+                match name {
+                    "pos2" => 2,
+                    "pos3" => 3,
+                    "pos1" => 1,
+                    _ => 0,
+                },
+            );
             if name == "full" {
                 u.tpl_set("full", 1);
                 u.tpl_set("fill", 0);
@@ -361,8 +562,17 @@ XXXXX-BBBBB-22222</textarea></div>
         "sendbox" => {
             let dir = std::env::temp_dir();
             let mut paths = vec![];
-            for (i, c) in [[58u8, 127, 213], [228, 80, 127], [44, 158, 149]].iter().enumerate() {
-                let img = image::RgbImage::from_fn(400, 300, |x, y| image::Rgb([c[0].saturating_add((x / 8) as u8), c[1], c[2].saturating_add((y / 8) as u8)]));
+            for (i, c) in [[58u8, 127, 213], [228, 80, 127], [44, 158, 149]]
+                .iter()
+                .enumerate()
+            {
+                let img = image::RgbImage::from_fn(400, 300, |x, y| {
+                    image::Rgb([
+                        c[0].saturating_add((x / 8) as u8),
+                        c[1],
+                        c[2].saturating_add((y / 8) as u8),
+                    ])
+                });
                 let p = dir.join(format!("fpt_demo_{i}.png"));
                 let _ = img.save(&p);
                 paths.push(p);
@@ -370,7 +580,8 @@ XXXXX-BBBBB-22222</textarea></div>
             u.sendbox_add(paths);
         }
         "reply" => u.msg_action("6".into(), "reply".into()),
-        "plugins" | "plugin" | "pluginoff" | "catalog" | "packs" | "proxy" | "desk" | "discord" | "tplcat" => u.demo_desk(name),
+        "plugins" | "plugin" | "pluginoff" | "catalog" | "packs" | "proxy" | "desk" | "discord"
+        | "tplcat" => u.demo_desk(name),
         "sched" => {
             {
                 let mut c = u.cfg.lock().unwrap();
@@ -398,9 +609,18 @@ XXXXX-BBBBB-22222</textarea></div>
             u.open_deals(0);
             u.open_stats();
             let st = crate::money::SalesStats {
-                orders: 43, earned: "2\u{a0}213,82\u{a0}₽".into(), avg: "55,35\u{a0}₽".into(), closed: 38, pending: 2,
-                pending_sum: "1\u{a0}068\u{a0}₽".into(), refunds: 3, buyers: 39, top_buyer: "prodawez2".into(),
-                max_sale: "1\u{a0}062,82\u{a0}₽".into(), top_item: "3 готовых шаблона для общения, автовыдача 24/7".into(), top_game: "Discord, Серверы".into(),
+                orders: 43,
+                earned: "2\u{a0}213,82\u{a0}₽".into(),
+                avg: "55,35\u{a0}₽".into(),
+                closed: 38,
+                pending: 2,
+                pending_sum: "1\u{a0}068\u{a0}₽".into(),
+                refunds: 3,
+                buyers: 39,
+                top_buyer: "prodawez2".into(),
+                max_sale: "1\u{a0}062,82\u{a0}₽".into(),
+                top_item: "3 готовых шаблона для общения, автовыдача 24/7".into(),
+                top_game: "Discord, Серверы".into(),
             };
             u.show_stats(&st, "");
         }
@@ -408,29 +628,52 @@ XXXXX-BBBBB-22222</textarea></div>
             u.open_deals(2);
             u.open_txn("29197273".into());
             let gen = u.ext.txn_gen;
-            u.txn_loaded(gen, Ok(("Вывод денег #29197273".into(), vec![
-                ("Дата операции".into(), "9 октября, 0:17:40 (3 недели назад)".into()),
-                ("Описание".into(), "Вывод денег #29197273".into()),
-                ("Сумма".into(), "− 38 000 ₽".into()),
-                ("Статус операции".into(), "Завершено".into()),
-                ("Номер вывода".into(), "29197273".into()),
-                ("Получатель".into(), "TYN1cfiPhrSjDTCCrr2pf34yTjs4G2j88v".into()),
-                ("К получению".into(), "407.87 USDT".into()),
-                ("Внешняя транзакция".into(), "104148b2e2fea7d427a6652cb9dc1f0a815b8ba82072a02455ef706597720fb5".into()),
-            ], "https://tronscan.org/".into())));
+            u.txn_loaded(
+                gen,
+                Ok((
+                    "Вывод денег #29197273".into(),
+                    vec![
+                        (
+                            "Дата операции".into(),
+                            "9 октября, 0:17:40 (3 недели назад)".into(),
+                        ),
+                        ("Описание".into(), "Вывод денег #29197273".into()),
+                        ("Сумма".into(), "− 38 000 ₽".into()),
+                        ("Статус операции".into(), "Завершено".into()),
+                        ("Номер вывода".into(), "29197273".into()),
+                        (
+                            "Получатель".into(),
+                            "TYN1cfiPhrSjDTCCrr2pf34yTjs4G2j88v".into(),
+                        ),
+                        ("К получению".into(), "407.87 USDT".into()),
+                        (
+                            "Внешняя транзакция".into(),
+                            "104148b2e2fea7d427a6652cb9dc1f0a815b8ba82072a02455ef706597720fb5"
+                                .into(),
+                        ),
+                    ],
+                    "https://tronscan.org/".into(),
+                )),
+            );
         }
         "mydesc" | "descedit" => {
             let banner = std::env::temp_dir().join("fpt_demo_banner.png");
             let img = image::RgbImage::from_fn(900, 300, |x, y| {
                 let t = x as f32 / 900.0;
-                image::Rgb([(40.0 + 120.0 * t) as u8, (90.0 + 40.0 * (y as f32 / 300.0)) as u8, (200.0 - 60.0 * t) as u8])
+                image::Rgb([
+                    (40.0 + 120.0 * t) as u8,
+                    (90.0 + 40.0 * (y as f32 / 300.0)) as u8,
+                    (200.0 - 60.0 * t) as u8,
+                ])
             });
             let _ = img.save(&banner);
             let d = crate::desc::Desc {
                 text: "Продаю ключи Steam и буст в Dota 2 с 2020 года. Выдача ключей сразу после оплаты, буст в течение дня. Пишите в любое время, отвечаю быстро.".into(),
                 banner: format!("file://{}", banner.display()),
             };
-            u.ext.descs.insert("1".into(), (std::time::Instant::now(), d));
+            u.ext
+                .descs
+                .insert("1".into(), (std::time::Instant::now(), d));
             u.open_profile("1".into());
             let gen = u.pf_gen;
             let html = std::fs::read_to_string("tests/data/user.html").unwrap_or_default();
@@ -469,18 +712,78 @@ XXXXX-BBBBB-22222</textarea></div>
 <input type="hidden" name="continue" value="next"></div>"#;
                 u.txns_loaded(gen, false, Ok(crate::money::parse_transactions(html)));
             } else {
-                let row = |id: &str, cls: &str, desc: &str, game: &str, peer: &str, st: &str, price: &str, date: &str| {
-                    format!(r#"<a href="https://funpay.com/orders/{id}/" class="tc-item {cls}"><div class="tc-date-time">{date}</div><div class="order-desc"><div>{desc}</div><div class="text-muted">{game}</div></div><div class="media-user-name"><span data-href="https://funpay.com/users/5/">{peer}</span></div><div class="tc-status">{st}</div><div class="tc-price">{price}</div></a>"#)
+                let row = |id: &str,
+                           cls: &str,
+                           desc: &str,
+                           game: &str,
+                           peer: &str,
+                           st: &str,
+                           price: &str,
+                           date: &str| {
+                    format!(
+                        r#"<a href="https://funpay.com/orders/{id}/" class="tc-item {cls}"><div class="tc-date-time">{date}</div><div class="order-desc"><div>{desc}</div><div class="text-muted">{game}</div></div><div class="media-user-name"><span data-href="https://funpay.com/users/5/">{peer}</span></div><div class="tc-status">{st}</div><div class="tc-price">{price}</div></a>"#
+                    )
                 };
                 let html = [
-                    row("F88412AB", "info", "Steam-ключ Hollow Knight, 1 шт.", "Hollow Knight, Ключи", "darkness21", "Оплачен", "349 ₽", "сегодня, 14:30"),
-                    row("K2LM55QA", "info", "Буст MMR 4000-4500, Solo", "Dota 2, Буст", "vlad_storm", "Оплачен", "1 190 ₽", "сегодня, 11:02"),
-                    row("ZZ99YY88", "", "Аккаунт с 120 часами", "CS2, Аккаунты", "k1rill_play", "Закрыт", "90 ₽", "вчера, 18:40"),
-                    row("AB12CD34", "warning", "Ключ Elden Ring", "Elden Ring, Ключи", "terranex", "Возврат", "2 390 ₽", "25 октября, 12:00"),
-                    row("QW77ER88", "", "Подписка на месяц", "Spotify, Premium", "m1lkyway", "Закрыт", "199 ₽", "24 октября, 20:15"),
+                    row(
+                        "F88412AB",
+                        "info",
+                        "Steam-ключ Hollow Knight, 1 шт.",
+                        "Hollow Knight, Ключи",
+                        "darkness21",
+                        "Оплачен",
+                        "349 ₽",
+                        "сегодня, 14:30",
+                    ),
+                    row(
+                        "K2LM55QA",
+                        "info",
+                        "Буст MMR 4000-4500, Solo",
+                        "Dota 2, Буст",
+                        "vlad_storm",
+                        "Оплачен",
+                        "1 190 ₽",
+                        "сегодня, 11:02",
+                    ),
+                    row(
+                        "ZZ99YY88",
+                        "",
+                        "Аккаунт с 120 часами",
+                        "CS2, Аккаунты",
+                        "k1rill_play",
+                        "Закрыт",
+                        "90 ₽",
+                        "вчера, 18:40",
+                    ),
+                    row(
+                        "AB12CD34",
+                        "warning",
+                        "Ключ Elden Ring",
+                        "Elden Ring, Ключи",
+                        "terranex",
+                        "Возврат",
+                        "2 390 ₽",
+                        "25 октября, 12:00",
+                    ),
+                    row(
+                        "QW77ER88",
+                        "",
+                        "Подписка на месяц",
+                        "Spotify, Premium",
+                        "m1lkyway",
+                        "Закрыт",
+                        "199 ₽",
+                        "24 октября, 20:15",
+                    ),
                 ]
                 .join("");
-                u.trade_loaded(gen, false, Ok(crate::money::parse_trade(&format!("{html}<input name=\"continue\" value=\"x\">"))));
+                u.trade_loaded(
+                    gen,
+                    false,
+                    Ok(crate::money::parse_trade(&format!(
+                        "{html}<input name=\"continue\" value=\"x\">"
+                    ))),
+                );
             }
         }
         _ => {}

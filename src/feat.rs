@@ -31,7 +31,9 @@ fn squash(s: &str) -> String {
 
 impl Ui {
     pub fn dark(&self) -> bool {
-        self.app().map(|a| a.global::<Theme>().get_dark()).unwrap_or(false)
+        self.app()
+            .map(|a| a.global::<Theme>().get_dark())
+            .unwrap_or(false)
     }
 
     pub fn nick(&self, name: &str) -> NickStyle {
@@ -43,14 +45,23 @@ impl Ui {
     /// Что подставлять в переменные для открытого чата.
     pub fn tpl_ctx(&self) -> templates::Ctx {
         let mut c = templates::Ctx::default();
-        let Some(cur) = self.cur.as_ref() else { return c };
+        let Some(cur) = self.cur.as_ref() else {
+            return c;
+        };
         c.chat_id = cur.id.clone();
         if cur.kind == 0 {
             c.username = cur.title.clone();
         }
-        c.lot_name = self.st(|s| s.get_lot_name().to_string()).unwrap_or_default();
+        c.lot_name = self
+            .st(|s| s.get_lot_name().to_string())
+            .unwrap_or_default();
         let my = &self.me.id;
-        if let Some(m) = cur.msgs.iter().rev().find(|m| m.author_id != *my && m.author_id != "0" && !m.text.trim().is_empty()) {
+        if let Some(m) = cur
+            .msgs
+            .iter()
+            .rev()
+            .find(|m| m.author_id != *my && m.author_id != "0" && !m.text.trim().is_empty())
+        {
             c.message_text = squash(&parse::split_reply(&m.text).1);
         }
         // последний заказ из оповещений FunPay в этом чате
@@ -66,7 +77,12 @@ impl Ui {
             if !c.order_id.is_empty() && o.id == c.order_id {
                 c.order_title = o.short_desc.clone();
                 c.game = o.game.clone();
-                c.order_params = o.params.iter().map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join(", ");
+                c.order_params = o
+                    .params
+                    .iter()
+                    .map(|(k, v)| format!("{k}: {v}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
             }
         }
         if c.order_title.is_empty() {
@@ -85,19 +101,33 @@ impl Ui {
             .iter()
             .map(|t| {
                 let color = hex_color(&t.color);
-                let img = if t.image.is_empty() { None } else { std::fs::read(&t.image).ok().and_then(|b| crate::imgcache::decode(&b, 256)) };
+                let img = if t.image.is_empty() {
+                    None
+                } else {
+                    std::fs::read(&t.image)
+                        .ok()
+                        .and_then(|b| crate::imgcache::decode(&b, 256))
+                };
                 TplRow {
                     id: t.id.clone().into(),
                     name: t.name.clone().into(),
-                    label: if look.caps { t.name.to_uppercase().into() } else { t.name.clone().into() },
+                    label: if look.caps {
+                        t.name.to_uppercase().into()
+                    } else {
+                        t.name.clone().into()
+                    },
                     text: squash(&t.text).into(),
                     preview: templates::fill(&t.text, &ctx).into(),
                     color: color.unwrap_or_default(),
-                    fg: color.map(fg_for).unwrap_or(Color::from_rgb_u8(255, 255, 255)),
+                    fg: color
+                        .map(fg_for)
+                        .unwrap_or(Color::from_rgb_u8(255, 255, 255)),
                     has_color: color.is_some(),
                     hex: t.color.clone().into(),
                     has_image: img.is_some(),
-                    image: img.map(|(b, _, _)| slint::Image::from_rgba8(b)).unwrap_or_default(),
+                    image: img
+                        .map(|(b, _, _)| slint::Image::from_rgba8(b))
+                        .unwrap_or_default(),
                     image_first: t.image_first,
                     bind: t.bind,
                 }
@@ -122,14 +152,21 @@ impl Ui {
     pub fn tpl_use(&mut self, id: &str) -> String {
         let (t, send_now) = {
             let c = self.cfg.lock().unwrap();
-            (c.templates.iter().find(|t| t.id == id).cloned(), c.tpl_send_now)
+            (
+                c.templates.iter().find(|t| t.id == id).cloned(),
+                c.tpl_send_now,
+            )
         };
         let Some(t) = t else { return String::new() };
         if self.cur.is_none() {
             return String::new();
         }
         let text = templates::fill(&t.text, &self.tpl_ctx());
-        let image = if t.image.is_empty() || !std::path::Path::new(&t.image).exists() { None } else { Some(std::path::PathBuf::from(&t.image)) };
+        let image = if t.image.is_empty() || !std::path::Path::new(&t.image).exists() {
+            None
+        } else {
+            Some(std::path::PathBuf::from(&t.image))
+        };
         let can_image = self.cur.as_ref().map(|c| c.kind != 3).unwrap_or(false);
         if let (Some(img), true) = (image.clone(), can_image) {
             if t.image_first {
@@ -159,7 +196,14 @@ impl Ui {
     }
 
     pub fn tpl_bind(&mut self, n: i32) -> String {
-        let id = self.cfg.lock().unwrap().templates.iter().find(|t| t.bind == n).map(|t| t.id.clone());
+        let id = self
+            .cfg
+            .lock()
+            .unwrap()
+            .templates
+            .iter()
+            .find(|t| t.bind == n)
+            .map(|t| t.id.clone());
         match id {
             Some(id) => self.tpl_use(&id),
             None => {
@@ -176,9 +220,23 @@ impl Ui {
                 vec![]
             } else {
                 let rest = rest.trim().to_lowercase();
-                let all = self.st(|s| s.get_templates()).map(|m| m.iter().collect::<Vec<_>>()).unwrap_or_default();
-                let mut v: Vec<TplRow> = all.iter().filter(|t| t.name.to_lowercase().starts_with(&rest)).cloned().collect();
-                v.extend(all.iter().filter(|t| !t.name.to_lowercase().starts_with(&rest) && t.name.to_lowercase().contains(&rest)).cloned());
+                let all = self
+                    .st(|s| s.get_templates())
+                    .map(|m| m.iter().collect::<Vec<_>>())
+                    .unwrap_or_default();
+                let mut v: Vec<TplRow> = all
+                    .iter()
+                    .filter(|t| t.name.to_lowercase().starts_with(&rest))
+                    .cloned()
+                    .collect();
+                v.extend(
+                    all.iter()
+                        .filter(|t| {
+                            !t.name.to_lowercase().starts_with(&rest)
+                                && t.name.to_lowercase().contains(&rest)
+                        })
+                        .cloned(),
+                );
                 v.truncate(5);
                 v
             }
@@ -195,13 +253,28 @@ impl Ui {
 
     pub fn tpl_new(&mut self) {
         let n = self.cfg.lock().unwrap().templates.len();
-        let used: Vec<i32> = self.cfg.lock().unwrap().templates.iter().map(|t| t.bind).collect();
+        let used: Vec<i32> = self
+            .cfg
+            .lock()
+            .unwrap()
+            .templates
+            .iter()
+            .map(|t| t.bind)
+            .collect();
         let bind = (1..=9).find(|b| !used.contains(b)).unwrap_or(0);
         let tour = !self.tour_id().is_empty();
         self.st(|s| {
             s.set_tpl_e_id("".into());
-            s.set_tpl_e_name(if n == 0 || tour { "Привет".into() } else { "".into() });
-            s.set_tpl_e_text(if n == 0 || tour { "$welcome, $username! Чем могу помочь?".into() } else { "".into() });
+            s.set_tpl_e_name(if n == 0 || tour {
+                "Привет".into()
+            } else {
+                "".into()
+            });
+            s.set_tpl_e_text(if n == 0 || tour {
+                "$welcome, $username! Чем могу помочь?".into()
+            } else {
+                "".into()
+            });
             s.set_tpl_e_hex("".into());
             s.set_tpl_e_has_image(false);
             s.set_tpl_e_image_first(true);
@@ -212,8 +285,24 @@ impl Ui {
     }
 
     pub fn tpl_edit(&mut self, id: &str) {
-        let Some(t) = self.cfg.lock().unwrap().templates.iter().find(|t| t.id == id).cloned() else { return };
-        let img = if t.image.is_empty() { None } else { std::fs::read(&t.image).ok().and_then(|b| crate::imgcache::decode(&b, 256)) };
+        let Some(t) = self
+            .cfg
+            .lock()
+            .unwrap()
+            .templates
+            .iter()
+            .find(|t| t.id == id)
+            .cloned()
+        else {
+            return;
+        };
+        let img = if t.image.is_empty() {
+            None
+        } else {
+            std::fs::read(&t.image)
+                .ok()
+                .and_then(|b| crate::imgcache::decode(&b, 256))
+        };
         self.ext.tpl_image = t.image.clone();
         self.st(|s| {
             s.set_tpl_e_id(t.id.clone().into());
@@ -261,7 +350,11 @@ impl Ui {
         };
         {
             let mut c = self.cfg.lock().unwrap();
-            let id = if id.is_empty() { templates::new_id() } else { id };
+            let id = if id.is_empty() {
+                templates::new_id()
+            } else {
+                id
+            };
             // бинд уникальный: у другого шаблона снимаем
             if bind > 0 {
                 for t in c.templates.iter_mut() {
@@ -270,7 +363,15 @@ impl Ui {
                     }
                 }
             }
-            let t = Template { id: id.clone(), name, text, color, image: self.ext.tpl_image.clone(), image_first: first, bind };
+            let t = Template {
+                id: id.clone(),
+                name,
+                text,
+                color,
+                image: self.ext.tpl_image.clone(),
+                image_first: first,
+                bind,
+            };
             if let Some(x) = c.templates.iter_mut().find(|x| x.id == id) {
                 *x = t;
             } else {
@@ -288,7 +389,10 @@ impl Ui {
         {
             let mut c = self.cfg.lock().unwrap();
             if let Some(t) = c.templates.iter().find(|t| t.id == id) {
-                if !t.image.is_empty() && t.image.starts_with(&*crate::config::dir().to_string_lossy()) {
+                if !t.image.is_empty()
+                    && t.image
+                        .starts_with(&*crate::config::dir().to_string_lossy())
+                {
                     let _ = std::fs::remove_file(&t.image);
                 }
             }
@@ -302,7 +406,9 @@ impl Ui {
     pub fn tpl_move(&mut self, id: &str, d: i32) {
         {
             let mut c = self.cfg.lock().unwrap();
-            let Some(i) = c.templates.iter().position(|t| t.id == id) else { return };
+            let Some(i) = c.templates.iter().position(|t| t.id == id) else {
+                return;
+            };
             let j = i as i32 + d;
             if j < 0 || j >= c.templates.len() as i32 {
                 return;
@@ -321,7 +427,9 @@ impl Ui {
         else {
             return;
         };
-        let Ok(bytes) = std::fs::read(&path) else { return };
+        let Ok(bytes) = std::fs::read(&path) else {
+            return;
+        };
         let Some((buf, _, _)) = crate::imgcache::decode(&bytes, 256) else {
             self.toast("Это не похоже на картинку");
             return;
@@ -329,7 +437,10 @@ impl Ui {
         // копия в папке приложения, чтобы шаблон не сломался, если исходник удалят
         let d = crate::config::dir().join("templates");
         let _ = std::fs::create_dir_all(&d);
-        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "png".into());
+        let ext = path
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_else(|| "png".into());
         let dst = d.join(format!("{}.{ext}", templates::new_id()));
         if std::fs::write(&dst, &bytes).is_err() {
             self.toast("Не удалось сохранить картинку");
@@ -405,7 +516,17 @@ impl Ui {
     }
 
     pub fn auto_edit(&mut self, id: &str) {
-        let Some(a) = self.cfg.lock().unwrap().auto_cmds.iter().find(|a| a.id == id).cloned() else { return };
+        let Some(a) = self
+            .cfg
+            .lock()
+            .unwrap()
+            .auto_cmds
+            .iter()
+            .find(|a| a.id == id)
+            .cloned()
+        else {
+            return;
+        };
         self.st(|s| {
             s.set_au_e_id(a.id.clone().into());
             s.set_au_e_trigger(a.trigger.clone().into());
@@ -418,7 +539,13 @@ impl Ui {
 
     pub fn auto_save(&mut self) {
         let Some((id, trigger, response, exact, cs)) = self.st(|s| {
-            (s.get_au_e_id().to_string(), s.get_au_e_trigger().trim().to_string(), s.get_au_e_response().to_string(), s.get_au_e_exact(), s.get_au_e_cs())
+            (
+                s.get_au_e_id().to_string(),
+                s.get_au_e_trigger().trim().to_string(),
+                s.get_au_e_response().to_string(),
+                s.get_au_e_exact(),
+                s.get_au_e_cs(),
+            )
         }) else {
             return;
         };
@@ -428,9 +555,25 @@ impl Ui {
         }
         {
             let mut c = self.cfg.lock().unwrap();
-            let id = if id.is_empty() { templates::new_id() } else { id };
-            let enabled = c.auto_cmds.iter().find(|a| a.id == id).map(|a| a.enabled).unwrap_or(true);
-            let a = AutoCmd { id: id.clone(), trigger, response, exact, case_sensitive: cs, enabled };
+            let id = if id.is_empty() {
+                templates::new_id()
+            } else {
+                id
+            };
+            let enabled = c
+                .auto_cmds
+                .iter()
+                .find(|a| a.id == id)
+                .map(|a| a.enabled)
+                .unwrap_or(true);
+            let a = AutoCmd {
+                id: id.clone(),
+                trigger,
+                response,
+                exact,
+                case_sensitive: cs,
+                enabled,
+            };
             if let Some(x) = c.auto_cmds.iter_mut().find(|x| x.id == id) {
                 *x = a;
             } else {
@@ -480,8 +623,20 @@ impl Ui {
             .filter(|m| !m.text.trim().is_empty())
             .take(12)
             .map(|m| {
-                let who = if m.author_id == my { "Продавец (я)".to_string() } else if m.author_id == "0" { "FunPay".into() } else { m.author.clone() };
-                format!("{who}: {}", squash(&parse::split_reply(&m.text).1).chars().take(300).collect::<String>())
+                let who = if m.author_id == my {
+                    "Продавец (я)".to_string()
+                } else if m.author_id == "0" {
+                    "FunPay".into()
+                } else {
+                    m.author.clone()
+                };
+                format!(
+                    "{who}: {}",
+                    squash(&parse::split_reply(&m.text).1)
+                        .chars()
+                        .take(300)
+                        .collect::<String>()
+                )
             })
             .collect::<Vec<_>>()
             .into_iter()
@@ -524,7 +679,14 @@ impl Ui {
 
     /// Аватарка из карточки (0) или профиля (1) в просмотрщике, там же сохранить и копировать.
     pub fn open_avatar(&mut self, which: i32) {
-        let url = if which == 0 { self.card_url.clone() } else { self.profile.as_ref().map(|p| p.avatar.clone()).unwrap_or_default() };
+        let url = if which == 0 {
+            self.card_url.clone()
+        } else {
+            self.profile
+                .as_ref()
+                .map(|p| p.avatar.clone())
+                .unwrap_or_default()
+        };
         if url.is_empty() || parse::is_default_avatar(&url) {
             return;
         }
@@ -534,9 +696,15 @@ impl Ui {
     // ------------------------------------------------------------ ссылки в сообщениях
 
     pub fn msg_link(&mut self, key: &str, off: i32) -> bool {
-        let row = (0..self.msgs_model.row_count()).filter_map(|i| self.msgs_model.row_data(i)).find(|r| r.key == key);
+        let row = (0..self.msgs_model.row_count())
+            .filter_map(|i| self.msgs_model.row_data(i))
+            .find(|r| r.key == key);
         let Some(row) = row else { return false };
-        let url = row.links.iter().find(|l| off > l.a && off < l.b).map(|l| l.url.to_string());
+        let url = row
+            .links
+            .iter()
+            .find(|l| off > l.a && off < l.b)
+            .map(|l| l.url.to_string());
         match url {
             Some(u) => {
                 if self.demo {
@@ -556,8 +724,16 @@ impl Ui {
             return (false, ModelRc::default(), slint::StyledText::default());
         }
         let md = parse::links_markdown(text, &links, spacer);
-        let rich = slint::StyledText::from_markdown(&md).unwrap_or_else(|_| slint::StyledText::from_plain_text(&format!("{text}{spacer}")));
-        let spans = links.into_iter().map(|(a, b, url)| LinkSpan { a: a as i32, b: b as i32, url: url.into() }).collect();
+        let rich = slint::StyledText::from_markdown(&md)
+            .unwrap_or_else(|_| slint::StyledText::from_plain_text(&format!("{text}{spacer}")));
+        let spans = links
+            .into_iter()
+            .map(|(a, b, url)| LinkSpan {
+                a: a as i32,
+                b: b as i32,
+                url: url.into(),
+            })
+            .collect();
         (true, model(spans), rich)
     }
 
@@ -566,10 +742,17 @@ impl Ui {
     pub fn epic_loaded(&mut self) {
         let dark = self.dark();
         let me = self.me.name.clone();
-        let cur = self.cur.as_ref().filter(|c| c.kind == 0).map(|c| c.title.clone()).unwrap_or_default();
+        let cur = self
+            .cur
+            .as_ref()
+            .filter(|c| c.kind == 0)
+            .map(|c| c.title.clone())
+            .unwrap_or_default();
         let (ex, names) = crate::epic::examples(dark);
         let pf = self.st(|s| s.get_pf_name().to_string()).unwrap_or_default();
-        let card = self.st(|s| s.get_card_name().to_string()).unwrap_or_default();
+        let card = self
+            .st(|s| s.get_card_name().to_string())
+            .unwrap_or_default();
         self.st(|s| {
             s.set_me_nick(crate::epic::style(&me, dark));
             s.set_cur_nick(crate::epic::style(&cur, dark));
@@ -595,16 +778,30 @@ impl Ui {
         }
         // не беспокоить: без окон и звука, только автоответ
         if self.dnd_active() {
-            let list: Vec<(String, String)> = fresh.iter().map(|c| (c.id.clone(), c.name.clone())).collect();
+            let list: Vec<(String, String)> = fresh
+                .iter()
+                .map(|c| (c.id.clone(), c.name.clone()))
+                .collect();
             self.dnd_autoreply(&list);
             return;
         }
         let open = self.cur.as_ref().map(|c| c.id.clone());
         let show = enabled && (!self.focused || pop.in_focus);
         if show {
-            let list: Vec<ChatItem> = fresh.iter().filter(|c| !(self.focused && open.as_deref() == Some(c.id.as_str()))).take(pop.count.clamp(1, 5) as usize).cloned().collect();
+            let list: Vec<ChatItem> = fresh
+                .iter()
+                .filter(|c| !(self.focused && open.as_deref() == Some(c.id.as_str())))
+                .take(pop.count.clamp(1, 5) as usize)
+                .cloned()
+                .collect();
             for c in list {
-                self.show_note(&c.id, &c.name, &parse::preview_text(&c.preview), &c.avatar, &pop);
+                self.show_note(
+                    &c.id,
+                    &c.name,
+                    &parse::preview_text(&c.preview),
+                    &c.avatar,
+                    &pop,
+                );
             }
         }
         // звук отдельно: играет, даже если всплывающие выключены
@@ -614,11 +811,25 @@ impl Ui {
         self.attention();
     }
 
-    pub fn show_note(&mut self, chat: &str, name: &str, text: &str, avatar: &str, pop: &crate::config::PopupCfg) {
+    pub fn show_note(
+        &mut self,
+        chat: &str,
+        name: &str,
+        text: &str,
+        avatar: &str,
+        pop: &crate::config::PopupCfg,
+    ) {
         if pop.custom && !self.demo_no_popups() {
-            let av = if parse::is_default_avatar(avatar) { None } else { self.img(avatar, AV).1.map(|x| x.0) };
+            let av = if parse::is_default_avatar(avatar) {
+                None
+            } else {
+                self.img(avatar, AV).1.map(|x| x.0)
+            };
             let (c1, c2) = crate::ui::pair(name);
-            let accent = self.app().map(|a| a.global::<Theme>().get_accent()).unwrap_or(Color::from_rgb_u8(0x3A, 0x7F, 0xD5));
+            let accent = self
+                .app()
+                .map(|a| a.global::<Theme>().get_accent())
+                .unwrap_or(Color::from_rgb_u8(0x3A, 0x7F, 0xD5));
             let dark = self.dark();
             if let Some(app) = self.app() {
                 crate::popup::show(
@@ -628,7 +839,11 @@ impl Ui {
                         title: name.to_string(),
                         text: text.to_string(),
                         avatar: av,
-                        letter: name.chars().find(|c| c.is_alphanumeric()).map(|c| c.to_uppercase().to_string()).unwrap_or_else(|| "?".into()),
+                        letter: name
+                            .chars()
+                            .find(|c| c.is_alphanumeric())
+                            .map(|c| c.to_uppercase().to_string())
+                            .unwrap_or_else(|| "?".into()),
                         c1,
                         c2,
                     },
@@ -639,8 +854,16 @@ impl Ui {
             }
         } else {
             let id = chat.to_string();
-            let title = if pop.show_name { name.to_string() } else { "Новое сообщение".into() };
-            let body = if pop.show_text { text.to_string() } else { "Откройте, чтобы прочитать".into() };
+            let title = if pop.show_name {
+                name.to_string()
+            } else {
+                "Новое сообщение".into()
+            };
+            let body = if pop.show_text {
+                text.to_string()
+            } else {
+                "Откройте, чтобы прочитать".into()
+            };
             crate::sys::notify_with_icon(&title, &body, pop.show_icon, move || {
                 let id = id.clone();
                 crate::ui::with_ui(move |u| u.notification_clicked(id));
@@ -692,10 +915,24 @@ impl Ui {
 
     pub fn pop_test(&mut self) {
         let pop = self.cfg.lock().unwrap().popup.clone();
-        let name = self.chats.first().map(|c| c.name.clone()).unwrap_or_else(|| "Покупатель".into());
-        let avatar = self.chats.first().map(|c| c.avatar.clone()).unwrap_or_default();
+        let name = self
+            .chats
+            .first()
+            .map(|c| c.name.clone())
+            .unwrap_or_else(|| "Покупатель".into());
+        let avatar = self
+            .chats
+            .first()
+            .map(|c| c.avatar.clone())
+            .unwrap_or_default();
         let chat = self.chats.first().map(|c| c.id.clone()).unwrap_or_default();
-        self.show_note(&chat, &name, "Здравствуйте! Так выглядит уведомление о новом сообщении.", &avatar, &pop);
+        self.show_note(
+            &chat,
+            &name,
+            "Здравствуйте! Так выглядит уведомление о новом сообщении.",
+            &avatar,
+            &pop,
+        );
         // в примере сразу слышно звук, если он включён
         if self.cfg.lock().unwrap().sound {
             crate::sys::play_sound();
@@ -728,7 +965,9 @@ impl Ui {
             peer_id: cur.peer_id.clone(),
             peer_name: cur.title.clone(),
             peer_avatar: cur.peer_avatar.clone(),
-            lot_name: self.st(|s| s.get_lot_name().to_string()).unwrap_or_default(),
+            lot_name: self
+                .st(|s| s.get_lot_name().to_string())
+                .unwrap_or_default(),
             lot_url: self.st(|s| s.get_lot_url().to_string()).unwrap_or_default(),
             msgs: cur.msgs.clone(),
         };
@@ -740,11 +979,15 @@ impl Ui {
         if self.me.id.is_empty() || self.demo {
             return false;
         }
-        let Some(cur) = self.cur.as_mut() else { return false };
+        let Some(cur) = self.cur.as_mut() else {
+            return false;
+        };
         if cur.kind == 3 {
             return false;
         }
-        let Some(snap) = crate::cache::load_msgs(&self.me.id, &cur.id) else { return false };
+        let Some(snap) = crate::cache::load_msgs(&self.me.id, &cur.id) else {
+            return false;
+        };
         if snap.msgs.is_empty() {
             return false;
         }
@@ -775,7 +1018,18 @@ pub fn starts_slash(s: &str) -> bool {
 
 impl Ui {
     pub fn upd_check(&mut self, manual: bool) {
-        if self.demo || self.st(|s| s.get_upd_busy()).unwrap_or(false) || self.ext.upd_exe.is_some() {
+        if cfg!(target_os = "linux") {
+            self.st(|s| {
+                s.set_upd_busy(false);
+                s.set_upd_status("Автообновление отключено в Linux. Устанавливайте новую версию из Linux-пакета или сборки проекта.".into());
+            });
+            if manual {
+                self.toast("Автообновление Windows-версий в Linux отключено");
+            }
+            return;
+        }
+        if self.demo || self.st(|s| s.get_upd_busy()).unwrap_or(false) || self.ext.upd_exe.is_some()
+        {
             if manual && self.ext.upd_exe.is_some() {
                 self.toast("Обновление уже скачано, осталось перезапустить");
             }
@@ -793,18 +1047,32 @@ impl Ui {
                 Ok(crate::update::Check::New(rel)) => {
                     let ver = rel.version.clone();
                     let v2 = ver.clone();
-                    post(move |u| u.st(|s| s.set_upd_status(format!("Скачиваю версию {v2}…").into())).unwrap_or(()));
+                    post(move |u| {
+                        u.st(|s| s.set_upd_status(format!("Скачиваю версию {v2}…").into()))
+                            .unwrap_or(())
+                    });
                     let dl = crate::update::download(&rel, |p| {
                         let v = ver.clone();
-                        post(move |u| u.st(|s| s.set_upd_status(format!("Скачиваю версию {v}: {p}%").into())).unwrap_or(()));
+                        post(move |u| {
+                            u.st(|s| s.set_upd_status(format!("Скачиваю версию {v}: {p}%").into()))
+                                .unwrap_or(())
+                        });
                     });
-                    let res = dl.and_then(|p| if cfg!(windows) { crate::update::install(&p) } else { Ok(p) });
+                    let res = dl.and_then(|p| {
+                        if cfg!(windows) {
+                            crate::update::install(&p)
+                        } else {
+                            Ok(p)
+                        }
+                    });
                     post(move |u| u.upd_installed(ver, res));
                 }
                 Ok(crate::update::Check::UpToDate) => post(move |u| {
                     u.st(|s| {
                         s.set_upd_busy(false);
-                        s.set_upd_status(format!("У вас последняя версия {}", env!("CARGO_PKG_VERSION")).into());
+                        s.set_upd_status(
+                            format!("У вас последняя версия {}", env!("CARGO_PKG_VERSION")).into(),
+                        );
                     });
                     if manual {
                         u.toast("У вас последняя версия");
@@ -813,7 +1081,13 @@ impl Ui {
                 Ok(crate::update::Check::NoRepo) => post(move |u| {
                     u.st(|s| {
                         s.set_upd_busy(false);
-                        s.set_upd_status(format!("Версия {}. Новых выпусков пока нет", env!("CARGO_PKG_VERSION")).into());
+                        s.set_upd_status(
+                            format!(
+                                "Версия {}. Новых выпусков пока нет",
+                                env!("CARGO_PKG_VERSION")
+                            )
+                            .into(),
+                        );
                     });
                     if manual {
                         u.toast("Новых версий пока нет");
@@ -850,7 +1124,9 @@ impl Ui {
                     // окно спрятано: перезапускаемся сразу, никто не заметит
                     self.upd_restart(true);
                 } else {
-                    self.toast(&format!("Обновление {ver} готово. Перезапустить можно в настройках"));
+                    self.toast(&format!(
+                        "Обновление {ver} готово. Перезапустить можно в настройках"
+                    ));
                 }
             }
             Err(e) => {
@@ -861,7 +1137,9 @@ impl Ui {
     }
 
     pub fn upd_restart(&mut self, background: bool) {
-        let Some(exe) = self.ext.upd_exe.clone() else { return };
+        let Some(exe) = self.ext.upd_exe.clone() else {
+            return;
+        };
         if !cfg!(windows) {
             self.toast("Перезапуск после обновления работает только в Windows");
             return;

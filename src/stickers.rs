@@ -48,7 +48,13 @@ pub fn parse(json: &str, base: &str) -> Option<Store> {
     let v: serde_json::Value = serde_json::from_str(json).ok()?;
     let mut packs = Vec::new();
     for o in v.get("packs")?.as_array()? {
-        let id = o.get("id").and_then(|x| x.as_str()).unwrap_or("").trim().trim_matches('/').to_string();
+        let id = o
+            .get("id")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .trim()
+            .trim_matches('/')
+            .to_string();
         if id.is_empty() {
             continue;
         }
@@ -59,7 +65,10 @@ pub fn parse(json: &str, base: &str) -> Option<Store> {
                 a.iter()
                     .filter_map(|it| match it {
                         serde_json::Value::String(s) => Some(s.clone()),
-                        serde_json::Value::Object(m) => m.get("file").and_then(|f| f.as_str()).map(|s| s.to_string()),
+                        serde_json::Value::Object(m) => m
+                            .get("file")
+                            .and_then(|f| f.as_str())
+                            .map(|s| s.to_string()),
                         _ => None,
                     })
                     .filter(|s| !s.is_empty())
@@ -70,14 +79,26 @@ pub fn parse(json: &str, base: &str) -> Option<Store> {
             continue;
         }
         packs.push(Pack {
-            title: o.get("title").and_then(|x| x.as_str()).filter(|s| !s.is_empty()).unwrap_or(&id).to_string(),
-            icon: o.get("icon").and_then(|x| x.as_str()).map(|s| s.to_string()).unwrap_or_else(|| files[0].clone()),
+            title: o
+                .get("title")
+                .and_then(|x| x.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&id)
+                .to_string(),
+            icon: o
+                .get("icon")
+                .and_then(|x| x.as_str())
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| files[0].clone()),
             thumbs: o.get("thumbs").and_then(|x| x.as_bool()).unwrap_or(true),
             id,
             files,
         });
     }
-    Some(Store { base: base.to_string(), packs })
+    Some(Store {
+        base: base.to_string(),
+        packs,
+    })
 }
 
 /// Загружает список паков (сначала raw.githubusercontent, потом jsDelivr).
@@ -90,8 +111,12 @@ pub fn fetch() -> Option<Store> {
                 if let Ok(txt) = r.text() {
                     if let Some(s) = parse(&txt, base) {
                         if !s.packs.is_empty() {
-                            let _ = std::fs::write(crate::config::dir().join("stickers.json"), &txt);
-                            let _ = std::fs::write(crate::config::dir().join("stickers_base.txt"), base);
+                            let _ =
+                                std::fs::write(crate::config::dir().join("stickers.json"), &txt);
+                            let _ = std::fs::write(
+                                crate::config::dir().join("stickers_base.txt"),
+                                base,
+                            );
                             return Some(s);
                         }
                     }
@@ -101,7 +126,8 @@ pub fn fetch() -> Option<Store> {
     }
     // оффлайн: берём сохранённый список и то зеркало, что работало в прошлый раз
     let txt = std::fs::read_to_string(crate::config::dir().join("stickers.json")).ok()?;
-    let base = std::fs::read_to_string(crate::config::dir().join("stickers_base.txt")).unwrap_or_else(|_| MIRRORS[0].to_string());
+    let base = std::fs::read_to_string(crate::config::dir().join("stickers_base.txt"))
+        .unwrap_or_else(|_| MIRRORS[0].to_string());
     parse(&txt, &base)
 }
 
@@ -110,13 +136,26 @@ pub fn prepare_png(full_url: &str, key: &str) -> Option<std::path::PathBuf> {
     let client = crate::fp::http_client(30);
     let bytes = crate::imgcache::fetch_bytes(&client, full_url)?;
     let img = image::load_from_memory(&bytes).ok()?;
-    let img = if img.width().max(img.height()) > 512 { img.resize(512, 512, image::imageops::FilterType::Lanczos3) } else { img };
+    let img = if img.width().max(img.height()) > 512 {
+        img.resize(512, 512, image::imageops::FilterType::Lanczos3)
+    } else {
+        img
+    };
     let dir = crate::imgcache::cache_dir().join("outgoing");
     let _ = std::fs::create_dir_all(&dir);
     // имя как в мобильном приложении: sticker_<пак>_<файл без расширения>.png
     let (pack, file) = key.split_once('/').unwrap_or(("s", key));
     let stem = file.rsplit_once('.').map(|x| x.0).unwrap_or(file);
-    let safe: String = format!("{pack}_{stem}").chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    let safe: String = format!("{pack}_{stem}")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
     let path = dir.join(format!("sticker_{safe}.png"));
     img.save_with_format(&path, image::ImageFormat::Png).ok()?;
     Some(path)
