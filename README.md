@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **Это неофициальный фанатский Linux-порт, а не официальный проект.**
+> Оригинальный автор и разработчик — **[XaviersDev](https://github.com/XaviersDev)** ([оригинальный репозиторий FunPay-Desktop](https://github.com/XaviersDev/FunPay-Desktop)); все права на оригинал принадлежат ему.
+> Порт развивается в ветке `linux-port` и **тестировался только на Arch Linux + Hyprland**. На других дистрибутивах и окружениях работоспособность не гарантируется.
+> Встроенный браузер и автообновление на Linux отключены — подробности в разделе [Linux](#-linux).
+
 <div align="center">
 
   [![Header](https://capsule-render.vercel.app/api?type=waving&height=190&color=0:5B9BEA,100:3A7FD5&text=FunPay%20Tools&section=header&textBg=false&animation=twinkling&fontColor=FFFFFF&fontAlign=50&desc=%D0%92%D1%81%D0%B5%20%D1%87%D0%B0%D1%82%D1%8B%20FunPay%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BC%D0%BF%D1%8C%D1%8E%D1%82%D0%B5%D1%80%D0%B5&descSize=20&fontAlignY=32&descAlignY=54)](https://github.com/XaviersDev/FunPay-Desktop)
@@ -118,6 +124,9 @@
 > Для входа через браузер нужен Microsoft Edge WebView2. В Windows 10 и 11 он почти всегда уже стоит. Если нет, программа сама подскажет войти по ключу.
 
 ### 🐧 Linux
+
+> [!NOTE]
+> Неофициальный фанатский порт оригинального [FunPay Tools Desktop](https://github.com/XaviersDev/FunPay-Desktop) от [XaviersDev](https://github.com/XaviersDev). Тестировался только на **Arch Linux + Hyprland** (Caelestia/quickshell); другие дистрибутивы и окружения не проверялись.
 
 Порт на Linux собирается из исходников (ветка `linux-port`):
 
