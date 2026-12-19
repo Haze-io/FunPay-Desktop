@@ -161,7 +161,7 @@ cargo build --release --locked
 ---
 
 ### ⚖️ Отказ от ответственности
-*Программа не является официальным клиентом FunPay. Это неофициальный фанатский порт от XaviersDev, не связанный с FunPay. Используйте на свой страх и риск.*
+*Программа не является официальным клиентом FunPay. Оригинальный проект — FunPay Tools Desktop от [XaviersDev](https://github.com/XaviersDev); этот Linux-порт — неофициальный фанатский, сделан [haze22831](https://github.com/haze22831) и не связан с FunPay. Используйте на свой страх и риск.*
 
 <div align="center">
 

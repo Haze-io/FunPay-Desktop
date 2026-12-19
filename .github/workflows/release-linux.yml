@@ -93,7 +93,7 @@ jobs:
           tag_name: ${{ steps.package.outputs.tag }}
           name: FunPay Tools ${{ steps.package.outputs.version }} (Linux, unofficial port)
           body: |
-            Unofficial fan-made Linux port of [FunPay Tools Desktop](https://github.com/XaviersDev/FunPay-Desktop) by [XaviersDev](https://github.com/XaviersDev).
+            Unofficial fan-made Linux port of [FunPay Tools Desktop](https://github.com/XaviersDev/FunPay-Desktop) — original project by [XaviersDev](https://github.com/XaviersDev), Linux port by [haze22831](https://github.com/haze22831).
             Tested only on Arch Linux + Hyprland.
 
             ## Install (Arch Linux)
