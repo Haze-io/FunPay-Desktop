@@ -4,7 +4,7 @@
 # приложение в ~/.local (бинарник, иконки, ярлык в лаунчере).
 set -euo pipefail
 
-REPO="haze22831/FunPay-Desktop"
+REPO="Haze-io/FunPay-Desktop"
 APP_NAME="funpay-tools-desktop"
 ASSET="funpay-tools-desktop-linux-x86_64.tar.gz"
 PREFIX="${PREFIX:-$HOME/.local}"

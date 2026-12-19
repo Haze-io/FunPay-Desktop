@@ -11,7 +11,7 @@
 Установка одной командой:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Haze-io/FunPay-Desktop/linux-port/install.sh | bash
 ```
 
 Если каких-то зависимостей не хватает, установщик подскажет; заранее поставить их можно так:
@@ -36,18 +36,18 @@ sudo pacman -S --needed gtk3 libappindicator-gtk3 libxkbcommon alsa-lib
 
 ```bash
 # обновление — просто запустите установщик ещё раз
-curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Haze-io/FunPay-Desktop/linux-port/install.sh | bash
 
 # конкретная версия
-curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash -s -- --version v4.5.7-linux
+curl -fsSL https://raw.githubusercontent.com/Haze-io/FunPay-Desktop/linux-port/install.sh | bash -s -- --version v4.5.7-linux
 
 # удаление (настройки в ~/.config/FunPayTools сохраняются)
-curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/Haze-io/FunPay-Desktop/linux-port/install.sh | bash -s -- --uninstall
 ```
 
 > [!NOTE]
 > Не хотите запускать скрипт через `curl | bash`? Скачайте его и посмотрите перед запуском:
-> `curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh -o install.sh && less install.sh && bash install.sh`.
+> `curl -fsSL https://raw.githubusercontent.com/Haze-io/FunPay-Desktop/linux-port/install.sh -o install.sh && less install.sh && bash install.sh`.
 
 ### 🛠 Сборка из исходников
 
@@ -55,7 +55,7 @@ curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port
 # Arch Linux: системные зависимости
 sudo pacman -S --needed base-devel rust gtk3 libappindicator-gtk3 libxkbcommon alsa-lib
 
-git clone -b linux-port https://github.com/haze22831/FunPay-Desktop.git
+git clone -b linux-port https://github.com/Haze-io/FunPay-Desktop.git
 cd FunPay-Desktop
 cargo build --release --locked
 ./target/release/funpay-tools-desktop
@@ -161,7 +161,7 @@ cargo build --release --locked
 ---
 
 ### ⚖️ Отказ от ответственности
-*Программа не является официальным клиентом FunPay. Оригинальный проект — FunPay Tools Desktop от [XaviersDev](https://github.com/XaviersDev); этот Linux-порт — неофициальный фанатский, сделан [haze22831](https://github.com/haze22831) и не связан с FunPay. Используйте на свой страх и риск.*
+*Программа не является официальным клиентом FunPay. Оригинальный проект — FunPay Tools Desktop от [XaviersDev](https://github.com/XaviersDev); этот Linux-порт — неофициальный фанатский, сделан [Haze-io](https://github.com/Haze-io) и не связан с FunPay. Используйте на свой страх и риск.*
 
 <div align="center">
 

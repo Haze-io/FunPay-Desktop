@@ -93,13 +93,13 @@ jobs:
           tag_name: ${{ steps.package.outputs.tag }}
           name: FunPay Tools ${{ steps.package.outputs.version }} (Linux, unofficial port)
           body: |
-            Unofficial fan-made Linux port of [FunPay Tools Desktop](https://github.com/XaviersDev/FunPay-Desktop) — original project by [XaviersDev](https://github.com/XaviersDev), Linux port by [haze22831](https://github.com/haze22831).
+            Unofficial fan-made Linux port of [FunPay Tools Desktop](https://github.com/XaviersDev/FunPay-Desktop) — original project by [XaviersDev](https://github.com/XaviersDev), Linux port by [Haze-io](https://github.com/Haze-io).
             Tested only on Arch Linux + Hyprland.
 
             ## Install (Arch Linux)
 
             ```bash
-            curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash
+            curl -fsSL https://raw.githubusercontent.com/Haze-io/FunPay-Desktop/linux-port/install.sh | bash
             ```
 
             Or download `funpay-tools-desktop-linux-x86_64.tar.gz` and extract it manually.
