@@ -161,7 +161,33 @@ pub fn os_dark() -> bool {
         .unwrap_or(false)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub fn os_dark() -> bool {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+    static CACHE: OnceLock<Mutex<(Option<Instant>, bool)>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new((None, false)));
+    if let Ok(c) = cache.lock() {
+        if c.0.map(|t| t.elapsed() < Duration::from_secs(5)).unwrap_or(false) {
+            return c.1;
+        }
+    }
+    let dark = std::process::Command::new("gsettings")
+        .args(["get", "org.gnome.desktop.interface", "color-scheme"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains("prefer-dark"))
+        .unwrap_or(false)
+        || std::env::var("GTK_THEME")
+            .map(|t| t.to_ascii_lowercase().contains("dark"))
+            .unwrap_or(false);
+    if let Ok(mut c) = cache.lock() {
+        *c = (Some(Instant::now()), dark);
+    }
+    dark
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn os_dark() -> bool {
     false
 }
