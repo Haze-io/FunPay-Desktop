@@ -266,6 +266,9 @@ fn main() {
 
     // фон: значок в трее, автозапуск, второй запуск показывает это окно
     tray::init();
+    if start_hidden {
+        tray::wait_ready(std::time::Duration::from_secs(2));
+    }
     {
         let c = cfg.lock().unwrap();
         tray::set_autostart(c.autostart);

@@ -100,6 +100,8 @@ mod imp {
         T.with(|c| *c.borrow_mut() = None);
     }
 
+    pub fn wait_ready(_max: std::time::Duration) {}
+
     /// Автозапуск Windows через HKCU\...\Run. В автозапуск пишем не тот exe, который запустили,
     /// а постоянную копию в папке программы (%APPDATA%\FunPayTools\app): ярлык и сам файл
     /// можно двигать куда угодно, автозапуск от этого не ломается.
@@ -226,6 +228,18 @@ mod imp {
         OK.store(false, Ordering::Relaxed);
     }
 
+    /// Linux-трей создаётся в отдельном потоке с GTK: дождаться готовности,
+    /// чтобы запуск с `--background` не показал окно раньше времени.
+    pub fn wait_ready(max: std::time::Duration) {
+        let until = std::time::Instant::now() + max;
+        while std::time::Instant::now() < until {
+            if available() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+    }
+
     pub fn set_autostart(on: bool) {
         super::linux_autostart(on);
     }
@@ -242,6 +256,7 @@ mod imp {
         None
     }
     pub fn remove() {}
+    pub fn wait_ready(_max: std::time::Duration) {}
     pub fn set_autostart(_on: bool) {}
 }
 
