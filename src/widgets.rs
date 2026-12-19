@@ -512,6 +512,7 @@ mod desk {
 }
 
 /// Кусок обоев под виджетом: на рабочем столе он фон окна, и виджет выглядит частью обоев.
+#[cfg(windows)]
 fn put_wall(w: &WidgetWindow, pos: (i32, i32), scale: f32) {
     let size = w.window().size();
     let (pw, ph) = if size.width > 1 {
@@ -674,6 +675,8 @@ fn positions() -> Vec<(i32, (i32, i32))> {
 
 /// Раз в полсекунды: запоминаем, куда передвинули виджеты; раз в 10 секунд проверяем обои и рабочий стол.
 fn ensure_timer(scale: f32) {
+    #[cfg(not(windows))]
+    let _ = scale;
     TIMER.with(|t| {
         if t.borrow().is_some() {
             return;

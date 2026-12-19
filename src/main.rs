@@ -331,10 +331,7 @@ pub fn setup(
         st.set_linux_platform(cfg!(target_os = "linux"));
         st.set_keep_background(c.keep_background);
         st.set_autostart(c.autostart);
-        st.set_tray_ok(cfg!(any(
-            windows,
-            all(target_os = "linux", feature = "linux-tray")
-        )));
+        st.set_tray_ok(cfg!(any(windows, target_os = "linux")));
     }
 
     let loader = imgcache::ImgLoader::new(4, |d| {

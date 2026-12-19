@@ -1,5 +1,6 @@
 //! Системное: уведомления, звук, тема системы, ссылки.
 
+#[cfg(windows)]
 pub const AUMID: &str = "XaviersDev.FunPayTools.Desktop";
 
 static PUSH_MP3: &[u8] = include_bytes!("../assets/funpay_push.mp3");
@@ -117,6 +118,7 @@ pub fn notify_with_icon(
     }
 }
 
+#[cfg(windows)]
 static ARROWS_PNG: &[u8] = include_bytes!("../ui/icons/arrows128.png");
 
 /// Громкость звука уведомлений, 0..100 (задаётся из настроек).

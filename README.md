@@ -117,6 +117,24 @@
 > [!TIP]
 > Для входа через браузер нужен Microsoft Edge WebView2. В Windows 10 и 11 он почти всегда уже стоит. Если нет, программа сама подскажет войти по ключу.
 
+### 🐧 Linux
+
+Порт на Linux собирается из исходников (ветка `linux-port`):
+
+```bash
+# Arch Linux: системные зависимости
+sudo pacman -S --needed base-devel gtk3 libappindicator-gtk3 libxkbcommon
+
+cargo build --release
+./target/release/funpay-tools-desktop
+```
+
+*   Настройки и сессия хранятся в `~/.config/FunPayTools/desktop.json`.
+*   Трей работает через `libappindicator`, автозапуск — через XDG Autostart (`~/.config/autostart/funpay-tools.desktop`).
+*   Вход в программу — по Golden Key: встроенный браузер WebView2 доступен только в Windows, ссылки FunPay открываются во внешнем браузере.
+*   Автообновление и интеграция виджетов с рабочим столом/обоями Windows на Linux отключены. Обновление — пересборкой из репозитория.
+*   Уведомления — через `notify-rust`, звук — через `rodio`, статус Discord — через Unix-сокет.
+
 ---
 
 <p align="center"><img src="read_assets/plaque_warning.jpg" width="100%" /></p>

@@ -145,6 +145,7 @@ fn compose(path: &std::path::Path, mark: &str) -> Option<RgbaImage> {
 }
 
 /// Поменялись ли обои с прошлого раза (проверяется дёшево, по дате файла и настройкам).
+#[cfg(windows)]
 pub fn changed() -> bool {
     #[cfg(windows)]
     {
@@ -158,6 +159,7 @@ pub fn changed() -> bool {
 }
 
 /// Кусок обоев в физических пикселях экрана. None, если обои не прочитались или виджет не на главном экране.
+#[cfg(windows)]
 pub fn crop(x: i32, y: i32, w: u32, h: u32) -> Option<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
     #[cfg(windows)]
     {

@@ -6,7 +6,7 @@ pub enum Action {
     Quit,
 }
 
-#[cfg(any(windows, all(target_os = "linux", feature = "linux-tray")))]
+#[cfg(any(windows, target_os = "linux"))]
 mod imp {
     use super::Action;
     use std::cell::RefCell;
@@ -131,7 +131,7 @@ mod imp {
     }
 }
 
-#[cfg(not(any(windows, all(target_os = "linux", feature = "linux-tray"))))]
+#[cfg(not(any(windows, target_os = "linux")))]
 mod imp {
     use super::Action;
     pub fn init() {}
@@ -168,13 +168,8 @@ fn linux_autostart(on: bool) {
         return;
     };
     let command = desktop_exec_path(&exe);
-    let background = if cfg!(feature = "linux-tray") {
-        " --background"
-    } else {
-        ""
-    };
     let content = format!(
-        "[Desktop Entry]\nType=Application\nName=FunPay Tools\nComment=FunPay chat desktop client\nExec={command}{background}\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+        "[Desktop Entry]\nType=Application\nName=FunPay Tools\nComment=FunPay chat desktop client\nExec={command} --background\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
     );
     if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, content)) {
         crate::log::write(&format!("не удалось настроить автозапуск: {e}"));
@@ -195,6 +190,7 @@ fn desktop_exec_path(path: &std::path::Path) -> String {
 
 // ------------------------------------------------------------ постоянная копия для автозапуска
 
+#[cfg(windows)]
 fn stable_dir() -> std::path::PathBuf {
     crate::config::dir().join("app")
 }
