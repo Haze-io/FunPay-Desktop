@@ -130,10 +130,12 @@ cargo build --release
 ```
 
 *   Настройки и сессия хранятся в `~/.config/FunPayTools/desktop.json`.
-*   Трей работает через `libappindicator`, автозапуск — через XDG Autostart (`~/.config/autostart/funpay-tools.desktop`).
+*   Трей работает через `libappindicator`, автозапуск — через XDG Autostart (`~/.config/autostart/funpay-tools.desktop`). В Hyprland XDG Autostart сам по себе не читается — добавьте `exec-once = /путь/к/funpay-tools-desktop --background` в конфиг Hyprland или используйте uwsm.
+*   Под Hyprland собственные всплывающие уведомления позиционируются в углу с учётом `reserved`-областей панелей/дока и не перехватывают фокус; системная тема (светлая/тёмная) определяется через `gsettings`.
 *   Вход в программу — по Golden Key: встроенный браузер WebView2 доступен только в Windows, ссылки FunPay открываются во внешнем браузере.
 *   Автообновление и интеграция виджетов с рабочим столом/обоями Windows на Linux отключены. Обновление — пересборкой из репозитория.
 *   Уведомления — через `notify-rust`, звук — через `rodio`, статус Discord — через Unix-сокет.
+*   Для добавления в лаунчер приложений положите бинарник в `~/.local/bin/funpay-tools-desktop`, иконку — в `~/.local/share/icons/hicolor/256x256/apps/funpay-tools-desktop.png`, и создайте `~/.local/share/applications/funpay-tools-desktop.desktop` с `Exec=...`, `Icon=funpay-tools-desktop`, `Categories=Network;Chat;`.
 
 ---
 
