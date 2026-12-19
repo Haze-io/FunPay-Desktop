@@ -10,6 +10,7 @@
 - Исправлен устаревший тест `update::tests::versions` (проверял `v4.5.3 > current()` при версии 4.5.7).
 - Windows-код не удалён: платформенные части обёрнуты в `#[cfg(windows)]` или имеют non-Windows реализацию/заглушку.
 - По договорённости пропущены: встроенный браузер и автообновление на Linux.
+- Установка одной командой: `install.sh` (скачивает релиз, проверяет SHA256, ставит в `~/.local`, поддерживает `--version` и `--uninstall`); релизы собираются GitHub Actions в контейнере `archlinux:base-devel` (`.github/workflows/release-linux.yml`); README переписан под Linux.
 
 ## Что сделано
 

@@ -2,41 +2,75 @@
 > **Это неофициальный фанатский Linux-порт, а не официальный проект.**
 > Оригинальный автор и разработчик — **[XaviersDev](https://github.com/XaviersDev)** ([оригинальный репозиторий FunPay-Desktop](https://github.com/XaviersDev/FunPay-Desktop)); все права на оригинал принадлежат ему.
 > Порт развивается в ветке `linux-port` и **тестировался только на Arch Linux + Hyprland**. На других дистрибутивах и окружениях работоспособность не гарантируется.
-> Встроенный браузер и автообновление на Linux отключены — подробности в разделе [Linux](#-linux).
+> Встроенный браузер и автообновление на Linux отключены — подробности ниже.
 
-<div align="center">
+## 🚀 Установка (Linux)
 
-  [![Header](https://capsule-render.vercel.app/api?type=waving&height=190&color=0:5B9BEA,100:3A7FD5&text=FunPay%20Tools&section=header&textBg=false&animation=twinkling&fontColor=FFFFFF&fontAlign=50&desc=%D0%92%D1%81%D0%B5%20%D1%87%D0%B0%D1%82%D1%8B%20FunPay%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BC%D0%BF%D1%8C%D1%8E%D1%82%D0%B5%D1%80%D0%B5&descSize=20&fontAlignY=32&descAlignY=54)](https://github.com/XaviersDev/FunPay-Desktop)
+Поддерживается **Arch Linux** (и Arch-based дистрибутивы). Нужны `gtk3`, `libappindicator-gtk3`, `libxkbcommon`, `alsa-lib` (и `curl`).
 
-  [![Typing SVG](https://readme-typing-svg.herokuapp.com?font=Onest&weight=500&size=18&pause=1000&color=3A7FD5&center=true&vCenter=true&width=640&lines=%D0%9C%D0%B5%D1%81%D1%81%D0%B5%D0%BD%D0%B4%D0%B6%D0%B5%D1%80+FunPay+%D0%B4%D0%BB%D1%8F+Windows;%D0%A8%D0%B0%D0%B1%D0%BB%D0%BE%D0%BD%D1%8B%2C+%D0%98%D0%98+%D0%B8+%D1%81%D0%B4%D0%B5%D0%BB%D0%BA%D0%B8+%D0%B2+%D0%BE%D0%B4%D0%BD%D0%BE%D0%BC+%D0%BE%D0%BA%D0%BD%D0%B5;%D0%9E%D0%B1%D0%BD%D0%BE%D0%B2%D0%BB%D1%8F%D0%B5%D1%82%D1%81%D1%8F+%D1%81%D0%B0%D0%BC%D0%BE)](https://github.com/XaviersDev/FunPay-Desktop)
+Установка одной командой:
 
-</div>
+```bash
+curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash
+```
 
-<p align="center">
-  <a href="https://t.me/fptools"><img src="https://img.shields.io/badge/Telegram-%40fptools-3A7FD5?style=for-the-badge&logo=telegram&logoColor=white&color=3A7FD5&labelColor=1E2C40" alt=""/></a>
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v4.5.4-3A7FD5?style=for-the-badge&logo=windows&logoColor=white&color=3A7FD5&labelColor=1E2C40" alt=""/></a>
-  <a href="https://discord.gg/c8A9v58CQw"><img src="https://img.shields.io/badge/Discord-FunPay%20Tools-3A7FD5?style=for-the-badge&logo=discord&logoColor=white&color=3A7FD5&labelColor=1E2C40" alt=""/></a>
-</p>
+Если каких-то зависимостей не хватает, установщик подскажет; заранее поставить их можно так:
 
-<div align="center">
+```bash
+sudo pacman -S --needed gtk3 libappindicator-gtk3 libxkbcommon alsa-lib
+```
 
-  [![GitHub stars](https://img.shields.io/github/stars/XaviersDev/FunPay-Desktop?style=social&logo=github)](https://github.com/XaviersDev/FunPay-Desktop/stargazers)
-  [![GitHub downloads](https://img.shields.io/github/downloads/XaviersDev/FunPay-Desktop/total?style=social&logo=github&label=Скачиваний)](https://github.com/XaviersDev/FunPay-Desktop/releases)
+Установщик скачивает готовый бинарник из [GitHub Releases](../../releases), проверяет SHA256 и ставит:
 
-</div>
+*   бинарник — `~/.local/bin/funpay-tools-desktop`;
+*   иконки — `~/.local/share/icons/hicolor/{64,128,256}x{...}/apps/`;
+*   ярлык в лаунчере — `~/.local/share/applications/funpay-tools-desktop.desktop`.
 
-<br>
+После установки запустите **FunPay Tools** из меню приложений или командой:
 
-<p align="center">
-  <img src="read_assets/hero.jpg" width="100%" />
-</p>
+```bash
+~/.local/bin/funpay-tools-desktop
+```
 
-<p align="center">
-  <img src="read_assets/screens/1_chats.jpg" width="100%" />
-</p>
+Полезные опции установщика:
 
-> [!WARNING]
-> Программа работает напрямую с сайтом FunPay через ваш вход. Golden Key и куки хранятся **только** на вашем компьютере в `%APPDATA%\FunPayTools` и никуда не передаются.
+```bash
+# обновление — просто запустите установщик ещё раз
+curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash
+
+# конкретная версия
+curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash -s -- --version v4.5.7-linux
+
+# удаление (настройки в ~/.config/FunPayTools сохраняются)
+curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh | bash -s -- --uninstall
+```
+
+> [!NOTE]
+> Не хотите запускать скрипт через `curl | bash`? Скачайте его и посмотрите перед запуском:
+> `curl -fsSL https://raw.githubusercontent.com/haze22831/FunPay-Desktop/linux-port/install.sh -o install.sh && less install.sh && bash install.sh`.
+
+### 🛠 Сборка из исходников
+
+```bash
+# Arch Linux: системные зависимости
+sudo pacman -S --needed base-devel rust gtk3 libappindicator-gtk3 libxkbcommon alsa-lib
+
+git clone -b linux-port https://github.com/haze22831/FunPay-Desktop.git
+cd FunPay-Desktop
+cargo build --release --locked
+./target/release/funpay-tools-desktop
+```
+
+### 🐧 Особенности Linux-версии
+
+*   **Настройки и сессия** хранятся в `~/.config/FunPayTools/desktop.json`.
+*   **Трей** работает через `libappindicator` (нужен StatusNotifier/SNI в панели). Закрытие окна прячет его в трей, сообщения продолжают приходить.
+*   **Автозапуск** пишется в `~/.config/autostart/funpay-tools.desktop`. Hyprland сам по себе XDG Autostart не читает — добавьте `exec-once = ~/.local/bin/funpay-tools-desktop --background` в конфиг Hyprland или используйте uwsm.
+*   **Hyprland**: собственные всплывающие уведомления позиционируются в углу с учётом `reserved`-областей панелей/дока, складываются в стек и не перехватывают фокус.
+*   **Тема**: светлая/тёмная/как в системе; системная тема на Linux определяется через `gsettings get org.gnome.desktop.interface color-scheme` (с фолбэком на `GTK_THEME`).
+*   **Вход** — по Golden Key: встроенный браузер WebView2 доступен только в Windows, ссылки FunPay открываются во внешнем браузере.
+*   **Автообновление** и интеграция с рабочим столом/обоями Windows отключены. Для обновления запустите установщик ещё раз.
+*   **Уведомления** — через `notify-rust` (или собственные окна), **звук** — через `rodio`, **статус Discord** — через Unix-сокет.
 
 ---
 
@@ -60,20 +94,12 @@
 *   **Бинды** `Alt + цифра` и поиск шаблона через `/` в начале сообщения
 *   **Переписать с ИИ**: правый клик по кнопке отправки превращает черновик в вежливый ответ с учётом переписки
 
-<p align="center">
-  <img src="read_assets/screens/2_templates.jpg" width="100%" />
-</p>
-
 ### 📦 Сделки и финансы
 
 *   **Продажи и покупки** с фильтром: оплачен, закрыт, возврат
 *   **Экран заказа**: возврат, подтверждение, свой отзыв, ответ на отзыв с правкой и удалением
 *   **Финансы**: операции, баланс и сумма "В заморозке"
-*   **Лоты**: можно редактировать свои лоты и смотреть 
-
-<p align="center">
-  <img src="read_assets/screens/3_deals.jpg" width="100%" />
-</p>
+*   **Лоты**: можно редактировать свои лоты и смотреть
 
 ### 👤 Профили и аккаунты
 
@@ -82,88 +108,36 @@
 *   **Цветные ники донатеров** с градиентом и анимацией
 *   **Несколько аккаунтов** с быстрым переключением
 
-<p align="center">
-  <img src="read_assets/screens/4_profile.jpg" width="100%" />
-</p>
-
 ### 🔔 Уведомления и фон
 
-*   **Свои окна уведомлений** в любом углу экрана: сколько сразу, имя, текст, значок. Или обычные уведомления Windows
+*   **Свои окна уведомлений** в любом углу экрана: сколько сразу, имя, текст, значок — или системные уведомления
 *   **Звук** работает отдельно от всплывающих окон
 *   **Трей и автозапуск**: крестик прячет окно, сообщения продолжают приходить
 
 ### 🎨 Интерфейс
 
 *   **Светлая, тёмная или как в системе**, импорт своих тем `.tdesktop-theme` и `.attheme`
-*   **Встроенный браузер** со вкладками для страниц FunPay
-*   **Готовые темы** из расширения FunPay Tools взяли каталог тем и заснуули сюда
+*   **Встроенный браузер** со вкладками для страниц FunPay *(только Windows; на Linux — Golden Key и внешний браузер)*
+*   **Готовые темы** из расширения FunPay Tools
 *   **Мгновенный запуск**: чаты сохраняются на компьютере и видны сразу
-*   **Автообновление** с GitHub, ничего не нужно скачивать вручную
+*   **Автообновление** с GitHub *(только Windows; на Linux — повторный запуск установщика)*
 
 <p align="center">
-  <img src="read_assets/screens/5_dark.jpg" width="100%" />
+  <img src="read_assets/screens/1_chats.jpg" width="100%" />
 </p>
 
 ---
 
-<p align="center"><img src="read_assets/plaque_install.jpg" width="100%" /></p>
-
-1. **Скачайте** `FunPayTools.exe` из [последнего релиза](../../releases/latest).
-2. **Положите** его в любую папку, например `Документы\FunPay Tools`. Установщик не нужен.
-3. **Запустите.** Если Windows покажет синее окно, смотрите блок ниже.
-4. **Войдите** через браузер внутри программы или по Golden Key.
-5. **Всё.** Дальше программа обновляется сама.
-
-<div align="center">
-
-  [![Download Button](https://img.shields.io/badge/⬇_СКАЧАТЬ_ПОСЛЕДНЮЮ_ВЕРСИЮ-3A7FD5?style=for-the-badge&logo=windows&logoColor=white&labelColor=1E2C40)](../../releases/latest)
-
-</div>
-
-> [!TIP]
-> Для входа через браузер нужен Microsoft Edge WebView2. В Windows 10 и 11 он почти всегда уже стоит. Если нет, программа сама подскажет войти по ключу.
-
-### 🐧 Linux
-
-> [!NOTE]
-> Неофициальный фанатский порт оригинального [FunPay Tools Desktop](https://github.com/XaviersDev/FunPay-Desktop) от [XaviersDev](https://github.com/XaviersDev). Тестировался только на **Arch Linux + Hyprland** (Caelestia/quickshell); другие дистрибутивы и окружения не проверялись.
-
-Порт на Linux собирается из исходников (ветка `linux-port`):
-
-```bash
-# Arch Linux: системные зависимости
-sudo pacman -S --needed base-devel gtk3 libappindicator-gtk3 libxkbcommon
-
-cargo build --release
-./target/release/funpay-tools-desktop
-```
-
-*   Настройки и сессия хранятся в `~/.config/FunPayTools/desktop.json`.
-*   Трей работает через `libappindicator`, автозапуск — через XDG Autostart (`~/.config/autostart/funpay-tools.desktop`). В Hyprland XDG Autostart сам по себе не читается — добавьте `exec-once = /путь/к/funpay-tools-desktop --background` в конфиг Hyprland или используйте uwsm.
-*   Под Hyprland собственные всплывающие уведомления позиционируются в углу с учётом `reserved`-областей панелей/дока и не перехватывают фокус; системная тема (светлая/тёмная) определяется через `gsettings`.
-*   Вход в программу — по Golden Key: встроенный браузер WebView2 доступен только в Windows, ссылки FunPay открываются во внешнем браузере.
-*   Автообновление и интеграция виджетов с рабочим столом/обоями Windows на Linux отключены. Обновление — пересборкой из репозитория.
-*   Уведомления — через `notify-rust`, звук — через `rodio`, статус Discord — через Unix-сокет.
-*   Для добавления в лаунчер приложений положите бинарник в `~/.local/bin/funpay-tools-desktop`, иконку — в `~/.local/share/icons/hicolor/256x256/apps/funpay-tools-desktop.png`, и создайте `~/.local/share/applications/funpay-tools-desktop.desktop` с `Exec=...`, `Icon=funpay-tools-desktop`, `Categories=Network;Chat;`.
-
----
-
-<p align="center"><img src="read_assets/plaque_warning.jpg" width="100%" /></p>
-
 > [!WARNING]
-> При первом запуске Windows может показать окно **"Windows защитил ваш компьютер"**. Это фильтр SmartScreen: он предупреждает о любой новой программе без платного сертификата подписи кода. Вирусов в FunPay Tools нет и не было.
-
-<p align="center"><img src="read_assets/smartscreen.jpg" width="100%" /></p>
-
-Нажмите **"Подробнее"**, потом **"Выполнить в любом случае"**. Это нужно один раз. Если антивирус ругается, добавьте файл в исключения.
+> Программа работает напрямую с сайтом FunPay через ваш вход. Golden Key и куки хранятся **только** на вашем компьютере в `~/.config/FunPayTools/desktop.json` и никуда не передаются.
 
 ---
 
 <p align="center"><img src="read_assets/plaque_security.jpg" width="100%" /></p>
 
-*   🔐 Golden Key и куки лежат только в `%APPDATA%\FunPayTools\desktop.json` на вашем компьютере
+*   🔐 Golden Key и куки лежат только в `~/.config/FunPayTools/desktop.json` на вашем компьютере
 *   🧾 Журнал ошибок в настройках не содержит ключей и паролей, они вырезаются
-*   🔄 Обновления скачиваются только из этого репозитория, контрольная сумма файла проверяется
+*   🔄 Релизы Linux-порта собираются из исходников этого репозитория в GitHub Actions, контрольная сумма файла проверяется установщиком
 
 ---
 
@@ -180,14 +154,14 @@ cargo build --release
 
 <br>
 
-Проект делается на энтузиазме. Если программа помогает вам продавать, поставьте **Star** ⭐ и расскажите друзьям.
+Оригинальная **Windows-версия** (`.exe`, встроенный браузер, автообновление) доступна в репозитории автора: [XaviersDev/FunPay-Desktop](https://github.com/XaviersDev/FunPay-Desktop).
 
-Нашли баг или есть идея? Создайте [**Issue**](../../issues) или напишите в [**Telegram**](https://t.me/fptools).
+Нашли баг Linux-порта или есть идея? Создайте [**Issue**](../../issues).
 
 ---
 
 ### ⚖️ Отказ от ответственности
-*Программа не является официальным клиентом FunPay. Используйте на свой страх и риск.*
+*Программа не является официальным клиентом FunPay. Это неофициальный фанатский порт от XaviersDev, не связанный с FunPay. Используйте на свой страх и риск.*
 
 <div align="center">
 
