@@ -2,7 +2,11 @@
 //! рабочая область монитора с учётом панелей (reserved).
 
 use serde_json::Value;
+use std::collections::HashMap;
 use std::process::Command;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 /// Запущена ли программа под Hyprland.
 pub fn active() -> bool {
@@ -62,28 +66,96 @@ pub fn reserved(monitor: &str) -> Option<(i32, i32, i32, i32)> {
     None
 }
 
+struct Move {
+    x: i32,
+    y: i32,
+    until: Instant,
+}
+
+fn move_loop(rx: mpsc::Receiver<(String, i32, i32)>) {
+    let mut pending: HashMap<String, Move> = HashMap::new();
+    loop {
+        if pending.is_empty() {
+            match rx.recv() {
+                Ok((title, x, y)) => {
+                    pending.insert(
+                        title,
+                        Move {
+                            x,
+                            y,
+                            until: Instant::now() + Duration::from_secs(2),
+                        },
+                    );
+                }
+                Err(_) => return,
+            }
+        }
+        while let Ok((title, x, y)) = rx.try_recv() {
+            pending.insert(
+                title,
+                Move {
+                    x,
+                    y,
+                    until: Instant::now() + Duration::from_secs(2),
+                },
+            );
+        }
+        let now = Instant::now();
+        let mut done = Vec::new();
+        for (title, m) in &pending {
+            let script = format!(
+                "local t = {}; for _, w in ipairs(hl.get_windows()) do if w.title == t then hl.dispatch(hl.dsp.window.move({{ window = w, x = {}, y = {} }})); return true end end return false",
+                lua_str(title),
+                m.x,
+                m.y
+            );
+            if let Some(out) = eval_lua(&script) {
+                if out.trim() == "true" {
+                    done.push(title.clone());
+                    continue;
+                }
+            }
+            if now >= m.until {
+                done.push(title.clone());
+            }
+        }
+        for t in done {
+            pending.remove(&t);
+        }
+        if !pending.is_empty() {
+            match rx.recv_timeout(Duration::from_millis(40)) {
+                Ok((title, x, y)) => {
+                    pending.insert(
+                        title,
+                        Move {
+                            x,
+                            y,
+                            until: Instant::now() + Duration::from_secs(2),
+                        },
+                    );
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+    }
+}
+
 /// Переставить окно уведомления по физическим координатам.
 /// В Hyprland 0.57 смещение окна на Wayland делается через Lua-диспатчер;
-/// окно может появиться не сразу, поэтому несколько попыток в фоне.
+/// окно может появиться не сразу. Один фоновый поток хранит только последнюю
+/// позицию для каждого заголовка, чтобы старые перестановки не перекрывали новые.
 pub fn move_window(title: &str, x: i32, y: i32) {
     if !active() {
         return;
     }
-    let title = title.to_string();
-    let script = format!(
-        "local t = {}; for _, w in ipairs(hl.get_windows()) do if w.title == t then hl.dispatch(hl.dsp.window.move({{ window = w, x = {x}, y = {y} }})); return true end end return false",
-        lua_str(&title)
-    );
-    let _ = std::thread::Builder::new()
-        .name("funpay-popup-move".into())
-        .spawn(move || {
-            for _ in 0..50 {
-                if let Some(out) = eval_lua(&script) {
-                    if out.trim() == "true" {
-                        break;
-                    }
-                }
-                std::thread::sleep(std::time::Duration::from_millis(40));
-            }
-        });
+    static TX: OnceLock<mpsc::Sender<(String, i32, i32)>> = OnceLock::new();
+    let tx = TX.get_or_init(|| {
+        let (tx, rx) = mpsc::channel();
+        let _ = std::thread::Builder::new()
+            .name("funpay-popup-move".into())
+            .spawn(move || move_loop(rx));
+        tx
+    });
+    let _ = tx.send((title.to_string(), x, y));
 }
