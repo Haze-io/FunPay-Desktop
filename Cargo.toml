@@ -46,6 +46,7 @@ tray-icon = { version = "0.21", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tray-icon = { version = "0.21", default-features = false }
+gtk = "0.18"
 
 [patch.crates-io]
 # Исправление деления на ноль при частоте монитора 0 Гц (RDP, виртуальные машины)

@@ -14,7 +14,7 @@
 - `Cargo.toml`: `rodio` доступен на всех ОС; `tray-icon` подключён для Windows и Linux (`target_os = "linux"`), опциональная фича `linux-tray` убрана — трей на Linux собирается всегда.
 - `build.rs`: ресурсы Windows подключаются только при `CARGO_CFG_TARGET_OS == windows`.
 - `main.rs`: Windows-атрибуты окна (`skip_taskbar`, `undecorated_shadow`) под `cfg(windows)`; свойства Slint `St.linux_platform`, `St.upd_supported`; на Linux автообновление отключено; `tray_ok` = Windows или Linux.
-- `tray.rs`: реальный трей для Windows/Linux; Linux-автозапуск через XDG Autostart с `--background`; Windows-копия exe и реестр под `cfg(windows)`; заглушка для остальных ОС.
+- `tray.rs`: реальный трей для Windows/Linux; на Linux `tray-icon` создаётся и обслуживается в отдельном потоке с GTK main loop (`gtk = "0.18"`), главный поток забирает события в `poll()`; Linux-автозапуск через XDG Autostart с `--background`; Windows-копия exe и реестр под `cfg(windows)`; заглушка для остальных ОС.
 - `sys.rs`: Windows-уведомления/реестр/AUMID/иконка под `cfg(windows)`; на Linux уведомления через `notify-rust`; звук `rodio`; `os_dark()` = `false`; ссылки через `open`.
 - `browser.rs`: WebView2 только Windows; на Linux встроенный вход отключён (сообщение про Golden Key), вкладки открываются во внешнем браузере.
 - `popup.rs` / `widgets.rs` / `wallpaper.rs`: WinAPI и встраивание в рабочий стол/обои под `cfg(windows)`; на Linux попапы используют монитор через winit; старые виджеты отключены (`WIDGETS_ENABLED = false` в `feat5.rs`).

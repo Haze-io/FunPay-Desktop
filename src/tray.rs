@@ -7,6 +7,9 @@ pub enum Action {
 }
 
 #[cfg(any(windows, target_os = "linux"))]
+static LOGO: &[u8] = include_bytes!("../ui/icons/logo64.png");
+
+#[cfg(windows)]
 mod imp {
     use super::Action;
     use std::cell::RefCell;
@@ -25,10 +28,8 @@ mod imp {
         static T: RefCell<Option<Tray>> = const { RefCell::new(None) };
     }
 
-    static LOGO: &[u8] = include_bytes!("../ui/icons/logo64.png");
-
     pub fn init() {
-        let Ok(img) = image::load_from_memory(LOGO) else {
+        let Ok(img) = image::load_from_memory(super::LOGO) else {
             return;
         };
         let img = img
@@ -124,8 +125,107 @@ mod imp {
         }
     }
 
-    /// Автозапуск Linux через XDG Autostart.
-    #[cfg(target_os = "linux")]
+}
+
+/// На Linux tray-icon работает через GTK: значок создаётся и обслуживается
+/// в отдельном потоке с собственным GTK main loop, а главный поток забирает
+/// события меню/иконки в `poll()`.
+#[cfg(target_os = "linux")]
+mod imp {
+    use super::Action;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Mutex, OnceLock};
+    use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
+    use tray_icon::{
+        Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent,
+    };
+
+    static OK: AtomicBool = AtomicBool::new(false);
+    static IDS: OnceLock<Mutex<Option<(MenuId, MenuId)>>> = OnceLock::new();
+
+    pub fn init() {
+        let _ = std::thread::Builder::new()
+            .name("funpay-tray".into())
+            .spawn(|| {
+                if gtk::init().is_err() {
+                    crate::log::write("трей: не удалось запустить GTK");
+                    return;
+                }
+                let Ok(img) = image::load_from_memory(super::LOGO) else {
+                    return;
+                };
+                let img = img
+                    .resize(32, 32, image::imageops::FilterType::Lanczos3)
+                    .to_rgba8();
+                let (w, h) = (img.width(), img.height());
+                let Ok(icon) = Icon::from_rgba(img.into_raw(), w, h) else {
+                    return;
+                };
+                let menu = Menu::new();
+                let open = MenuItem::new("Открыть FunPay Tools", true, None);
+                let quit = MenuItem::new("Выход", true, None);
+                let _ = menu.append_items(&[&open, &PredefinedMenuItem::separator(), &quit]);
+                let built = TrayIconBuilder::new()
+                    .with_tooltip("FunPay Tools")
+                    .with_icon(icon)
+                    .with_menu(Box::new(menu))
+                    .with_menu_on_left_click(false)
+                    .build();
+                match built {
+                    Ok(tray) => {
+                        let ids = (open.id().clone(), quit.id().clone());
+                        if let Ok(mut slot) = IDS.get_or_init(|| Mutex::new(None)).lock() {
+                            *slot = Some(ids);
+                        }
+                        OK.store(true, Ordering::Relaxed);
+                        // Держим иконку и меню живыми, пока крутится GTK event loop.
+                        let _tray = tray;
+                        gtk::main();
+                        OK.store(false, Ordering::Relaxed);
+                    }
+                    Err(e) => crate::log::write(&format!("трей: {e}")),
+                }
+            });
+    }
+
+    pub fn available() -> bool {
+        OK.load(Ordering::Relaxed)
+    }
+
+    pub fn poll() -> Option<Action> {
+        let ids = IDS
+            .get()
+            .and_then(|m| m.lock().ok())
+            .and_then(|g| g.clone())?;
+        if let Ok(ev) = MenuEvent::receiver().try_recv() {
+            if ev.id == ids.1 {
+                return Some(Action::Quit);
+            }
+            if ev.id == ids.0 {
+                return Some(Action::Show);
+            }
+        }
+        while let Ok(ev) = TrayIconEvent::receiver().try_recv() {
+            match ev {
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                } => return Some(Action::Show),
+                TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                } => return Some(Action::Show),
+                _ => {}
+            }
+        }
+        None
+    }
+
+    pub fn remove() {
+        OK.store(false, Ordering::Relaxed);
+    }
+
     pub fn set_autostart(on: bool) {
         super::linux_autostart(on);
     }
@@ -142,11 +242,6 @@ mod imp {
         None
     }
     pub fn remove() {}
-    #[cfg(target_os = "linux")]
-    pub fn set_autostart(on: bool) {
-        super::linux_autostart(on);
-    }
-    #[cfg(not(target_os = "linux"))]
     pub fn set_autostart(_on: bool) {}
 }
 
