@@ -43,6 +43,9 @@ const GAP: f32 = 10.0;
 const MARGIN: f32 = 14.0;
 const LIFE: Duration = Duration::from_secs(7);
 
+/// Префикс заголовка окна уведомления; по нему Hyprland находит окно для правила и позиции.
+pub const NOTIFY_PREFIX: &str = "FunPay Tools Notification ";
+
 /// Рабочая область экрана (без панели задач) в физических пикселях.
 #[cfg(windows)]
 fn work_area(_main: &crate::AppWindow) -> (i32, i32, i32, i32) {
@@ -84,7 +87,19 @@ fn work_area(main: &crate::AppWindow) -> (i32, i32, i32, i32) {
                 .map(|m| {
                     let p = m.position();
                     let s = m.size();
-                    (p.x, p.y, p.x + s.width as i32, p.y + s.height as i32)
+                    let mut out = (p.x, p.y, p.x + s.width as i32, p.y + s.height as i32);
+                    #[cfg(target_os = "linux")]
+                    if let Some(name) = m.name() {
+                        if let Some((l, t, r, b)) = crate::hypr::reserved(&name) {
+                            let k = m.scale_factor() as f32;
+                            let l = (l as f32 * k).round() as i32;
+                            let t = (t as f32 * k).round() as i32;
+                            let r = (r as f32 * k).round() as i32;
+                            let b = (b as f32 * k).round() as i32;
+                            out = (out.0 + l, out.1 + t, out.2 - r, out.3 - b);
+                        }
+                    }
+                    out
                 })
         })
         .flatten()
@@ -118,6 +133,8 @@ fn layout(main: &crate::AppWindow, corner: i32) {
             pop.win
                 .window()
                 .set_position(slint::PhysicalPosition::new(x, y));
+            #[cfg(target_os = "linux")]
+            crate::hypr::move_window(&format!("{}{}", NOTIFY_PREFIX, pop.id), x, y);
         }
     });
 }
@@ -184,6 +201,7 @@ pub fn show(main: &crate::AppWindow, n: Note, cfg: &PopupCfg, dark: bool, accent
         *x.borrow_mut() += 1;
         *x.borrow()
     });
+    win.set_win_title(format!("{}{}", NOTIFY_PREFIX, id).into());
     win.set_head(n.title.into());
     win.set_body(n.text.chars().take(220).collect::<String>().into());
     win.set_has_avatar(n.avatar.is_some());

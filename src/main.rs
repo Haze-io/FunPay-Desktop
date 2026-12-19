@@ -21,6 +21,8 @@ mod fp;
 mod fpt;
 mod fptacc;
 mod gchat;
+#[cfg(target_os = "linux")]
+mod hypr;
 mod imgcache;
 mod log;
 mod lots;
@@ -118,6 +120,10 @@ fn main() {
             attrs
         })
         .select();
+    // Wayland/X11: имя приложения для сопоставления с .desktop-файлом (иконка, лаунчер, панель задач)
+    let _ = slint::set_xdg_app_id("funpay-tools-desktop");
+    #[cfg(target_os = "linux")]
+    hypr::setup_popups();
 
     let cfg = Arc::new(Mutex::new(config::Config::load()));
     fp::set_ua(&cfg.lock().unwrap().user_agent);

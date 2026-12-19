@@ -1,6 +1,7 @@
 // Своё всплывающее уведомление: отдельное маленькое окно в углу экрана.
 
 export component NotifyWindow inherits Window {
+    in-out property <string> win-title: "FunPay Tools";
     in property <string> head;
     in property <string> body;
     in property <image> avatar;
@@ -21,7 +22,7 @@ export component NotifyWindow inherits Window {
     property <color> ink: dark ? #F2F4F7 : #0E1116;
     property <color> muted: dark ? #96A0AD : #66707F;
     property <color> line: dark ? #2B323C : #E1E6EC;
-    title: "FunPay Tools";
+    title: root.win-title;
     no-frame: true;
     always-on-top: true;
     width: 340px;
