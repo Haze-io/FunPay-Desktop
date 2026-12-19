@@ -92,11 +92,11 @@ export component Field inherits Rectangle {
                 edited => { root.edited(); }
                 // длинный текст сам прокручивается к курсору
                 cursor-position-changed(p) => {
-                    if (p.y + fl.viewport-y > fl.height - 20px) {
-                        fl.viewport-y = fl.height - 20px - p.y;
+                    if (p.y + fl.content-y > fl.height - 20px) {
+                        fl.content-y = fl.height - 20px - p.y;
                     }
-                    if (p.y + fl.viewport-y < 0) {
-                        fl.viewport-y = -p.y;
+                    if (p.y + fl.content-y < 0) {
+                        fl.content-y = -p.y;
                     }
                 }
             }
